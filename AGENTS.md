@@ -1,0 +1,238 @@
+# AI Agent Guide — Deploying & Operating HomeStream
+
+This document is written for AI coding and operations agents (Antigravity, Claude Code, Codex, etc.) tasked with deploying, configuring, organizing media for, or maintaining **HomeStream**.
+
+---
+
+## 1. Architecture Overview
+
+HomeStream is a **zero-npm-dependency Node.js** personal media server (`server.js` + `lib/` + `public/`) backed by `ffmpeg` / `ffprobe`. All runtime state stays inside `data/` (gitignored), and all user media stays in whatever folders are configured in `config.json`.
+
+| Path | Purpose |
+|---|---|
+| `server.js` | Main HTTP server (default port `8420`), routing, Range streaming, HLS/VOD serving, SSE events, RAM asset & emote cache |
+| `lib/config.js` | Loads `config.json` with safe defaults and discovers `ffmpeg`/`ffprobe` |
+| `lib/library.js` | Folder watcher (`Media/`), filename parser (`lib/parse.js`), TMDB/TVMaze metadata fetcher, disk + RAM artwork/still caching |
+| `lib/jobs.js` | On-demand remux/transcode VOD engine, background iPhone-compatible MP4 prep, subtitle extraction, disk cache eviction |
+| `lib/ffmpeg.js` | Codec/container compatibility matrix, hardware encoder auto-detection (`nvenc`, `qsv`, `amf`, `videotoolbox`, optional `libx264`) |
+| `lib/party.js` | Watch Party state machine, sub-second SSE sync, chat, floating reactions, invite-link guest tokens |
+| `lib/remote.js` | Outside-the-home HTTPS (HTTP/2 + HTTP/1.1) server on port `8443`, Let's Encrypt ACME (`lib/acme.js`), DuckDNS, UPnP (`lib/upnp.js`), user accounts |
+| `lib/tv.js` | Samsung Tizen AVPlay streaming adapter (MPEG-TS live remux/transcode + TV CORS) |
+| `public/` | Web/mobile SPA (`index.html`, `app.js`, `style.css`, `subs-core.js`, `emotes.js`) + Watch Party room (`public/party/`) + Samsung TV UI (`public/tv/`) |
+| `tools/` | Optional utilities: `fetch-7tv.js`, `convert-universal.js`, `crop-detect.js`, `tray/`, `tv/` |
+
+---
+
+## 2. Prerequisites
+
+| Dependency | Requirement | Notes |
+|---|---|---|
+| **Node.js** | v20+ LTS (v22/v24 tested) | No `npm install` needed for core runtime |
+| **FFmpeg & FFprobe** | FFmpeg 6+ on `PATH` (or configured via `ffmpegPath`/`ffprobePath`) | Used for probing, lossless remuxing, subtitle extraction, thumbnails, and fallback transcoding |
+| **GPU (Optional)** | NVIDIA NVENC, Intel QSV, AMD AMF, or Apple VideoToolbox | Auto-detected at startup; only needed for incompatible codecs or bandwidth caps. For Raspberry Pi / CPU-only hosts, convert incompatible files ahead of time or set `"allowSoftwareTranscode": true`. |
+
+Quick check commands:
+```bash
+node -v
+ffmpeg -version
+ffprobe -version
+```
+
+---
+
+## 3. Fast Deployment Steps (Agent Checklist)
+
+### Step 1 — Clone & Initialize Config
+```bash
+git clone https://github.com/<owner>/HomeStream.git
+cd HomeStream
+cp config.example.json config.json
+```
+
+### Step 2 — Configure `config.json`
+Edit `config.json` for the target host (never commit `config.json`):
+
+```json
+{
+  "mediaDirs": [
+    "E:/HomeStream/Media"
+  ],
+  "port": 8420,
+  "tmdbApiKey": "YOUR_FREE_TMDB_V3_API_KEY",
+  "language": "en-US",
+  "optimize": "cache",
+  "replaceAfterMinutes": 0,
+  "cacheDir": "",
+  "cacheLimitGB": 300,
+  "minFreeGB": 50,
+  "rescanMinutes": 10,
+  "allowSoftwareTranscode": false
+}
+```
+
+| Field | Recommended Value | Description |
+|---|---|---|
+| `mediaDirs` | Array of absolute paths | One or more folders HomeStream watches recursively for video files |
+| `port` | `8420` | Local HTTP port for LAN browsers, phones, and Samsung TVs |
+| `tmdbApiKey` | Free key from `themoviedb.org/settings/api` | Required for posters, backdrops, episode stills, ratings, and descriptions (optional — HomeStream still plays files without it) |
+| `language` | `"en-US"` | Metadata language |
+| `optimize` | `"cache"` / `"replace"` / `"off"` | `"cache"` builds lossless iPhone-ready MP4 copies in `data/optimized/`; `"replace"` remuxes MKVs to MP4 in place; `"off"` disables background prep (best for low-disk/Pi setups) |
+| `cacheLimitGB` | `300` (or `20` on small drives) | Max disk space for prepared copies before LRU cleanup |
+| `minFreeGB` | `50` | Minimum free space to preserve on disk |
+| `allowSoftwareTranscode` | `false` (`true` if no GPU) | Enables `libx264` CPU fallback when no hardware encoder is detected |
+
+### Step 3 — Fetch Local 7TV Watch Party Emotes (Optional, Recommended)
+HomeStream serves Watch Party emotes from local RAM (`/emotes/*`) with zero runtime third-party CDN calls:
+```bash
+node tools/fetch-7tv.js
+```
+This downloads the top 100 static & animated 7TV WebP emotes (~8.5 MB) into `public/emotes/`.
+
+### Step 4 — Create Media Folders & Place Media
+See **Section 4** below for the exact folder structure and naming rules.
+
+### Step 5 — Open Firewall & Start HomeStream
+
+**Windows (Recommended — background tray app + auto-start on login):**
+```cmd
+setup.bat
+```
+Or, if Node.js, FFmpeg, and `config.json` are already configured:
+```cmd
+Install-HomeStream.cmd
+```
+- Tray CLI controls: `HomeStreamTray.exe --restart` and `HomeStreamTray.exe --quit`
+- Foreground test mode: `node server.js` (or `start.bat` / `stop.bat`)
+- Windows Firewall rule (LAN HTTP): allow inbound TCP `8420` on Private profile.
+
+**Linux / Raspberry Pi (`systemd` service):**
+```ini
+[Unit]
+Description=HomeStream Personal Media Server
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/HomeStream
+ExecStart=/usr/bin/node /opt/HomeStream/server.js
+Restart=on-failure
+RestartSec=3
+Environment=NODE_ENV=production
+
+[Install]
+WantedBy=multi-user.target
+```
+```bash
+sudo systemctl daemon-reload
+sudo systemctl enable --now homestream
+```
+
+### Step 6 — Verify Deployment
+```bash
+curl -fsS http://127.0.0.1:8420/api/status?brief=1
+curl -fsS http://127.0.0.1:8420/api/library | head -c 300
+curl -fsS http://127.0.0.1:8420/api/party/info
+```
+Expected:
+- `/api/status?brief=1` returns JSON containing `"tmdb"`, `"watching"`, `"jobs"`.
+- `/api/library` returns JSON containing `"items"` and `"rows"`.
+- `/api/party/info` returns `{"party":null}`.
+- Logs are written to `data/server.log` and playback diagnostics to `data/play.log`.
+
+---
+
+## 4. Where to Put Media & Naming Conventions
+
+Place media inside any folder listed in `config.json` → `mediaDirs` (default: `./Media/`). HomeStream watches recursively and automatically indexes new files once downloads finish writing (~30–60s settle check via `lib/arriving.js`).
+
+### Recommended Directory Layout
+```text
+Media/
+├── Movies/
+│   ├── Dune Part Two (2024)/
+│   │   ├── Dune.Part.Two.2024.2160p.WEB-DL.mp4
+│   │   ├── Dune.Part.Two.2024.2160p.WEB-DL.en.srt
+│   │   └── Dune.Part.Two.2024.2160p.WEB-DL.zh.srt
+│   └── Inception (2010)/
+│       └── Inception.2010.1080p.BluRay.mkv
+├── TV Shows/
+│   └── Breaking Bad/
+│       ├── Season 01/
+│       │   ├── Breaking.Bad.S01E01.Pilot.mkv
+│       │   └── Breaking.Bad.S01E02.Cat's.in.the.Bag.mkv
+│       └── Season 02/
+│           └── Breaking.Bad.S02E01.mkv
+└── Anime/
+    └── Frieren Beyond Journey's End/
+        ├── Season 01/
+        │   ├── Frieren - S01E01 - The Journey's End.mkv
+        │   └── Frieren - S01E02.mkv
+        └── Specials/
+            └── Frieren - S00E01.mkv
+```
+
+### Parsing & Categorization Rules (`lib/parse.js` & `lib/library.js`)
+- **Movies vs. TV Shows vs. Anime:**
+  - Files with episode markers (`S01E02`, `1x02`, `Episode 02`, ` - 02 `) are grouped as **Shows**.
+  - Shows inside a folder named `Anime` **or** tagged as Japanese Animation (`JP` + `Animation`) on TMDB appear in the **Anime** tab. Anime films stay under **Movies**.
+  - Marvel Cinematic Universe titles are automatically organized in the **MCU** tab (Chronological & Release order via `lib/mcu.js`).
+  - Multiple files for the same movie (e.g., 4K HDR + 1080p) appear as selectable **Versions** on the movie's details page.
+- **External Sidecar Subtitles:**
+  - Supported formats: `.srt`, `.vtt`, `.ass`, `.ssa`.
+  - Place in the same folder with the exact video stem plus language code:
+    - `<video>.en.srt`, `<video>.eng.srt` → English
+    - `<video>.zh.srt`, `<video>.chs.srt`, `<video>.zh-Hans.srt` → Chinese (Simplified)
+    - `<video>.zh-Hant.srt`, `<video>.cht.srt` → Chinese (Traditional)
+    - `<video>.ko.srt`, `<video>.kor.srt` → Korean
+    - `<video>.ja.srt`, `<video>.jpn.srt` → Japanese
+  - Embedded MKV/MP4 subtitles (including styled `.ass` + attached fonts for JASSUB and Blu-ray PGS picture subtitles via Tesseract OCR) are extracted automatically.
+- **Universal Zero-Transcode Format Tip (for Raspberry Pi / low-CPU hosts):**
+  - MP4 container (`+faststart`), H.264 or HEVC (8-bit or 10-bit HDR10), AAC / AC-3 / E-AC-3 audio (≤ 5.1) direct-plays across Windows, Mac, iPhone, Android, and Samsung TVs with near-zero CPU.
+  - Run `node tools/convert-universal.js` to batch-convert oversized Blu-ray remuxes or AV1 files to universal MP4s overnight (auto-pauses whenever anyone watches).
+
+---
+
+## 5. Operating & Using Key Features
+
+### Triggering a Library Rescan or Fixing a Title Match
+- HomeStream auto-detects added/deleted files. To force a rescan on LAN:
+  - Use `POST /api/rescan` from the home origin (`http://<lan-ip>:8420`), or restart the server.
+- To fix a mismatched title in the UI: open the title's Details page on LAN → click **Wrong title? / Fix the title** → enter exact title + release year.
+
+### Enabling Outside-the-Home Sharing (HTTPS + HTTP/2)
+1. Open HomeStream from a LAN browser and click **Sharing** (top-right antenna icon).
+2. Enter a free DuckDNS subdomain + token (`duckdns.org`).
+3. Add user accounts (mark the owner account with **This is me**; friends get separate watch progress).
+4. Toggle **Share outside my home** ON. HomeStream automatically obtains/renews a Let's Encrypt TLS certificate, starts the HTTPS/HTTP2 listener on TCP `8443`, and opens router port `8443`/`443` via UPnP (or instructs you on manual TCP port forwarding).
+5. All sharing credentials, certs, and sessions are stored locally under `data/remote/` (never commit).
+
+### Watch Party Workflow
+- **Host:** Click **Watch Party** (top-right) → **Start a Watch Party** → copy the invite link (or let signed-in users click **Join** on the `Active Watch Party` banner) → play any movie or episode normally.
+- **Viewers:** Open the invite URL (`/party/<token>`) or `/party`, pick a name, tap **Enter**. Playback syncs to sub-second accuracy over Server-Sent Events (`/api/party/events`) with automatic drift correction, individual audio/dual-subtitle selection, docked Twitch/Kick-style Stream Chat, 7TV animated emotes, and toggleable floating reactions.
+- **Samsung TVs:** Open the TV app and select the `Active Watch Party` row to join in sync with floating chat/emote overlays.
+
+### Deploying the Samsung Tizen TV App
+1. On the Samsung TV: open **Apps** → press `1 2 3 4 5` on the remote → enable **Developer Mode** → set Host PC IP to your server's LAN IP → reboot the TV.
+2. From Windows PowerShell on the server:
+   ```powershell
+   powershell -NoProfile -ExecutionPolicy Bypass -File .\tools\tv\install-tv.ps1 -TvIp <TV_LAN_IP> -Server http://<PC_LAN_IP>:8420 -Outside https://<your-name>.duckdns.org:8443
+   ```
+3. The installed `.wgt` shell (`tools/tv/app/boot.js`) fetches `public/tv/tv.js` and `public/tv/tv.css` from the server on every launch, so future UI updates arrive automatically with no TV reinstall.
+4. Test the TV UI in any desktop browser at `http://<PC_LAN_IP>:8420/tv/index.html` (arrow keys, Enter, Backspace).
+
+---
+
+## 6. Critical Rules for AI Agents Modifying This Codebase
+
+1. **Never commit secrets or user data:** Keep `Media/`, `data/`, `config.json`, `COOPERATION.MD`, `tools/tv/cert/`, `tools/tv/tizen-studio*`, `tools/translate/models/`, `tools/whisper/Faster-Whisper-XXL/`, and `public/emotes/*.webp` gitignored.
+2. **Never interrupt active viewers on restart:** Before restarting `server.js`, check:
+   - Last lines of `data/play.log` and `data/progress.json` (no activity in last 2–3 minutes)
+   - `GET http://127.0.0.1:8420/api/party/info` (`party === null`)
+   - `GET http://127.0.0.1:8420/api/admin/sharing` (`watching.length === 0`)
+3. **Samsung TV Chrome 56 / Tizen 4.0 compatibility:**
+   - `tools/tv/src/tv.js` and `public/tv/tv.js` MUST stay in sync (wrapped IIFE in `public/tv/tv.js`) and MUST NOT use post-Chrome-56 JS (`?.`, `??`, `{...obj}`, `catch {}`, `.padStart()`, `.flat()`, `.replaceAll()`, `async`/`await`, `AbortController`, `ResizeObserver`) or post-Chrome-56 CSS (`gap`, `inset`, `aspect-ratio`, `min()`/`max()`/`clamp()`, space-separated `hsl()`/`rgb()`).
+   - `tools/tv/app/boot.js` MUST remain pure ES5 (`var`, `function`, no `const`/`let`/arrows/templates).
+   - Keep `GET /api/status` returning `"tmdb"`, `GET /t/<43>/api/status` returning `401 {"login":true}` with `ACAO: *`, `POST /tvlogin` accepting `text/plain` JSON with `ACAO: *`, and `tv.js` synchronously setting `window.HS_TV_LOADED = true`.
+4. **LAN-only admin boundary:** Never expose `/api/admin/*`, `/api/rescan`, `/rematch`, or `diag.html` through `lib/remote.js`.
+5. **Verify before finishing:** Always run `node --check` on every edited JS file and test `/api/status`, `/api/library`, `/party`, and `/tv/` live after changes.

@@ -1,0 +1,158 @@
+/* Shared Watch Party chat timestamps, 7TV animated/static emotes, Discord/7TV picker, and danmaku overlays */
+
+/* Timestamps beside chat messages (local time, e.g. 3:13 PM) */
+.msg-time {
+  font-size: 11px; color: #78788a; margin-right: 5px; font-variant-numeric: tabular-nums;
+  user-select: none; white-space: nowrap;
+}
+
+/* Uniform Twitch-style inline emotes in chat (negative vertical margin keeps row rhythm tight & even) */
+.em-img {
+  height: 28px; width: auto; max-width: 96px; vertical-align: middle; margin: -5px 2px;
+  object-fit: contain; display: inline-block;
+}
+.em-uni { display: inline-block; font-size: 1.15em; line-height: 1; vertical-align: -1px; }
+
+/* Rich inline-emote chat box with Discord/Twitch-style smiley button inside right edge */
+.em-form { position: relative; align-items: flex-end; }
+.em-field { position: relative; flex: 1; min-width: 0; display: flex; align-items: center; }
+.em-field input { width: 100%; padding-right: 40px !important; }
+.em-ed {
+  width: 100%; min-width: 0; min-height: 40px; max-height: 92px; overflow-y: auto;
+  padding: 8px 40px 10px 12px; border-radius: 8px; border: 1px solid var(--line, #74747f);
+  background: #0f0f15; color: var(--text, #f4f4f6); font-size: 14px; line-height: 20px;
+  white-space: pre-wrap; overflow-wrap: anywhere; cursor: text;
+}
+.em-ed:focus { outline: 2px solid var(--accent, #ff5a3c); outline-offset: 1px; }
+.em-ed:empty::before { content: attr(data-placeholder); color: #8c8c9e; font-size: 13px; line-height: 20px; pointer-events: none; }
+.em-in {
+  height: 24px; width: auto; max-width: 72px; vertical-align: middle; margin: -4px 2px;
+  object-fit: contain; display: inline-block; user-select: none;
+}
+.em-trigger {
+  position: absolute; right: 4px; top: 50%; transform: translateY(-50%);
+  width: 34px !important; height: 34px !important; min-width: 34px !important; min-height: 34px !important;
+  padding: 0 !important; margin: 0 !important; border: 0 !important; border-radius: 50% !important;
+  background: transparent !important; color: #a3a3b2 !important;
+  display: inline-flex; align-items: center; justify-content: center; transition: color .15s, background .15s;
+}
+.em-trigger:hover, .em-trigger:focus-visible { color: #fff !important; background: rgba(255,255,255,.12) !important; }
+
+/* Discord / 7TV Emote Picker Popover */
+.em-picker {
+  position: absolute; z-index: 20; width: min(320px, calc(100vw - 24px));
+  background: rgba(20,20,27,.98); border: 1px solid rgba(255,255,255,.14); border-radius: 14px;
+  box-shadow: 0 14px 40px rgba(0,0,0,.68); backdrop-filter: blur(12px);
+  display: flex; flex-direction: column; overflow: hidden; color: #f4f4f6;
+}
+.em-picker.em-above { bottom: calc(100% + 8px); right: 0; width: min(320px, 100%); max-height: min(360px, 56vh); }
+.em-picker.em-top { top: 62px; right: 12px; max-height: min(380px, 64vh); }
+.player .em-picker.em-top { top: calc(var(--safe-top, 0px) + 62px); }
+.em-head {
+  display: flex; align-items: center; gap: 6px; padding: 8px 10px;
+  border-bottom: 1px solid rgba(255,255,255,.08); background: rgba(15,15,21,.75);
+}
+.em-search-wrap {
+  position: relative; flex: 1; min-width: 0; display: flex; align-items: center;
+  background: #0e0e14; border: 1px solid rgba(255,255,255,.16); border-radius: 8px; padding: 0 8px;
+}
+.em-search-wrap:focus-within { border-color: #ff5a3c; }
+.em-search-wrap svg { color: #8c8c9e; flex-shrink: 0; display: block; transform: translateY(-1px); }
+.em-search {
+  width: 100%; min-width: 0; height: 32px !important; min-height: 32px !important;
+  border: 0 !important; background: transparent !important; color: #f4f4f6 !important;
+  padding: 1px 6px 0 !important; margin: 0 !important; font-size: 13px !important; line-height: normal !important; outline: none !important;
+}
+.em-search::placeholder { font-size: 12.5px; color: #8c8c9e; }
+@media (hover: none) and (pointer: coarse) {
+  .em-ed { font-size: 16px; }
+  .em-search { font-size: 16px !important; }
+}
+.em-ov {
+  flex-shrink: 0; height: 32px !important; min-height: 32px !important; padding: 0 9px !important;
+  margin: 0 !important; border-radius: 8px !important; border: 1px solid rgba(255,255,255,.16) !important;
+  background: rgba(255,255,255,.06) !important; color: #d6d6e2 !important;
+  font-size: 11px !important; font-weight: 700 !important; white-space: nowrap;
+}
+.em-ov:hover { background: rgba(255,255,255,.14) !important; color: #fff !important; }
+.em-ov.off { color: #ff9aa9 !important; border-color: rgba(255,90,60,.5) !important; background: rgba(255,90,60,.12) !important; }
+
+.em-body {
+  flex: 1; min-height: 0; overflow-y: auto; padding: 6px 8px 10px;
+  -webkit-overflow-scrolling: touch; scrollbar-width: thin;
+}
+.em-sec {
+  font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase;
+  color: #8f8fa3; padding: 6px 4px 4px;
+}
+.em-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; }
+.em-tile {
+  aspect-ratio: 1 / 1; width: 100%; padding: 4px !important; margin: 0 !important;
+  min-height: 0 !important; min-width: 0 !important;
+  border: 0 !important; border-radius: 8px !important; background: transparent !important;
+  display: flex; align-items: center; justify-content: center; transition: background .12s, transform .12s;
+}
+.em-tile:hover, .em-tile:focus-visible { background: rgba(255,255,255,.13) !important; transform: scale(1.1); }
+.em-tile-uni { font-size: 24px; line-height: 1; }
+.em-timg { max-width: 100%; max-height: 100%; width: auto; height: auto; object-fit: contain; display: block; }
+.em-empty { padding: 24px 12px; text-align: center; font-size: 13px; color: #8f8fa3; }
+
+.em-foot {
+  display: flex; align-items: center; gap: 10px; padding: 7px 10px; min-height: 48px;
+  border-top: 1px solid rgba(255,255,255,.08); background: rgba(14,14,20,.9);
+}
+.em-fprev { width: 34px; height: 34px; flex-shrink: 0; display: grid; place-items: center; }
+.em-fimg { max-width: 34px; max-height: 34px; width: auto; height: auto; object-fit: contain; }
+.em-funi { font-size: 26px; line-height: 1; }
+.em-finfo { min-width: 0; display: flex; flex-direction: column; line-height: 1.25; }
+.em-finfo b { font-size: 13px; color: #fff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.em-finfo small { font-size: 11px; color: #8f8fa3; }
+
+/* Inline :autocomplete strip above the chat input */
+.em-ac {
+  position: absolute; bottom: calc(100% + 6px); left: 0; right: 0; z-index: 21;
+  background: rgba(20,20,27,.98); border: 1px solid rgba(255,255,255,.16); border-radius: 10px;
+  padding: 4px; box-shadow: 0 10px 28px rgba(0,0,0,.6); display: flex; flex-direction: column; gap: 2px;
+}
+.em-ac-row {
+  display: flex; align-items: center; gap: 8px; width: 100%; padding: 6px 8px !important;
+  min-height: 34px !important; border: 0 !important; border-radius: 7px !important;
+  background: transparent !important; color: #f4f4f6 !important; text-align: left; font-size: 13px !important; font-weight: 600 !important;
+}
+.em-ac-row.on, .em-ac-row:hover { background: rgba(255,255,255,.12) !important; }
+.em-ac-img { height: 24px; width: auto; max-width: 48px; object-fit: contain; }
+.em-ac-row small { margin-left: auto; font-size: 10px; font-weight: 800; color: #ff8e78; letter-spacing: .04em; }
+
+/* Silky 60/120fps compositor-only floating danmaku overlays (no backdrop-filter or drop-shadow repaints, single linear transform) */
+.react-pop.dm-big, .react-pop.dm-mix {
+  will-change: transform, opacity; contain: layout style; backface-visibility: hidden;
+  animation: dmGlide 3.2s linear forwards;
+}
+.react-pop.dm-mix { animation-duration: 3.6s; max-width: min(460px, 84%); }
+.dm-media { display: flex; align-items: center; justify-content: center; gap: 6px; }
+/* Standard crisp size (<= 64px native 2x WebP height -> zero upscaling blur) */
+.dm-img { height: 44px; width: auto; max-width: 132px; object-fit: contain; display: block; }
+.react-pop.dm-big .re { font-size: 38px; line-height: 1; filter: none; }
+
+.dm-pill {
+  display: inline-flex; align-items: center; flex-wrap: wrap; gap: 3px;
+  padding: 5px 11px; border-radius: 12px;
+  background: rgba(12,12,18,.86); border: 1px solid rgba(255,255,255,.14);
+  box-shadow: 0 4px 12px rgba(0,0,0,.5);
+  color: #fff; font-size: 14px; font-weight: 600; line-height: 1.35;
+}
+.dm-pill b { font-weight: 700; margin-right: 3px; }
+.dm-body { display: inline; overflow-wrap: anywhere; }
+.dm-sm { height: 28px; width: auto; max-width: 84px; vertical-align: middle; margin: -4px 2px; object-fit: contain; }
+.dm-uni { font-size: 1.15em; vertical-align: -1px; }
+
+@keyframes dmGlide {
+  0% { opacity: 0; transform: translate3d(-50%, 0, 0); }
+  8% { opacity: 1; }
+  84% { opacity: 1; }
+  100% { opacity: 0; transform: translate3d(calc(-50% + var(--dx, 0px)), -56vh, 0); }
+}
+
+@media (max-width: 520px) {
+  .em-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+}

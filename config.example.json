@@ -1,0 +1,15 @@
+{
+  "mediaDirs": [
+    "D:/Downloads/Media"
+  ],
+  "port": 8420,
+  "tmdbApiKey": "",
+  "language": "en-US",
+  "optimize": "cache",
+  "replaceAfterMinutes": 0,
+  "cacheDir": "",
+  "cacheLimitGB": 300,
+  "minFreeGB": 50,
+  "rescanMinutes": 10,
+  "allowSoftwareTranscode": false
+}

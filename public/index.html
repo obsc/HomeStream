@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0b0f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Home Stream">
+<link rel="apple-touch-icon" href="/icon-180.png">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/subs.css">
+<link rel="stylesheet" href="/emotes.css">
+<script>window.__libP=fetch('/api/library',{credentials:'same-origin'});window.__partyP=fetch('/api/party/info',{credentials:'same-origin',cache:'no-store'});</script>
+<title>Home Stream</title>
+</head>
+<body>
+<header class="topbar" id="topbar">
+  <a class="brand" href="#" data-nav="home" aria-label="Home Stream home"><span class="brand-mark">▶</span><span class="brand-text">HOME<b>STREAM</b></span></a>
+  <nav class="nav" aria-label="Categories">
+    <a href="#" data-nav="home" class="active">Home</a>
+    <a href="#" data-nav="movie">Movies</a>
+    <a href="#" data-nav="show">TV Shows</a>
+    <a href="#" data-nav="anime">Anime</a>
+    <a href="#" data-nav="mcu">MCU</a>
+  </nav>
+  <label class="search"><svg class="search-icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M15.5 15.5 20 20" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg><input id="search" type="search" aria-label="Search titles and genres" autocomplete="off" enterkeyhint="search"></label>
+  <div class="top-actions" id="top-actions"></div>
+</header>
+
+<main id="app">
+  <h1 class="sr-only">Home Stream</h1>
+  <section class="hero" id="hero"></section>
+  <div id="rows" class="rows"></div>
+  <div id="empty" class="empty" hidden></div>
+  <footer class="status" id="status"></footer>
+</main>
+
+<div class="modal" id="modal" hidden>
+  <div class="modal-backdrop" data-close></div>
+  <div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-label="Details"></div>
+</div>
+
+<div class="player" id="player" hidden>
+  <div class="player-stage" id="player-stage">
+    <video id="video" playsinline controls x-webkit-airplay="allow" preload="auto"></video>
+    <div class="player-top">
+      <button class="icon-btn" id="player-close" aria-label="Back">←</button>
+      <div class="player-title"><strong id="player-title"></strong><span id="player-sub"></span></div>
+    </div>
+    <div class="player-msg" id="player-msg" hidden></div>
+    <button class="subs-chip" id="subs-chip" hidden>Black screen? Tap for plain subtitles</button>
+    <div class="react-layer" id="react-layer" aria-hidden="true"></div>
+    <div class="skip-wrap" id="skip-wrap" hidden></div>
+    <div class="next-up" id="next-up" hidden></div>
+  </div>
+</div>
+
+<div class="toast" id="toast" hidden></div>
+<script src="/subs-core.js"></script>
+<script src="/emotes.js"></script>
+<script src="/app.js"></script>
+</body>
+</html>

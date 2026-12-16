@@ -1,0 +1,68 @@
+/* How subtitles look: shared by the main player (index.html) and the Watch Party room (/party/subs.css). The logic that
+   marks the video with these classes is public/subs-core.js. */
+
+/* Subtitles: bold white text with a black outline, no box (anime-streaming style). The outline is 16 copies of the text
+   set around it in a circle and sized to the text (0.09em, about 2px at phone size), so it stays smooth at full-screen
+   and TV sizes; 8 fixed 2px copies showed as steps there. */
+video::cue {
+  background: transparent; color: #fff; font-weight: 700;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, "PingFang SC", "Microsoft YaHei", sans-serif;
+  text-shadow:
+    .09em 0 #000, .083em .034em #000, .064em .064em #000, .034em .083em #000,
+    0 .09em #000, -.034em .083em #000, -.064em .064em #000, -.083em .034em #000,
+    -.09em 0 #000, -.083em -.034em #000, -.064em -.064em #000, -.034em -.083em #000,
+    0 -.09em #000, .034em -.083em #000, .064em -.064em #000, .083em -.034em #000,
+    0 .1em .22em rgba(0,0,0,.5);
+}
+
+/* Chinese, Japanese and Korean subtitles (the player sets the class from the subtitle text): each script in fonts made
+   for it, since the same Han character is drawn differently in Simplified Chinese, Traditional Chinese and Japanese
+   fonts. Latin letters (English lines in bilingual subtitles) keep the usual font. Semibold with a thinner outline so
+   dense characters stay open, and never slanted: italic Chinese looks wrong. */
+video.subs-zh-hans::cue { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", "Noto Sans SC", "Source Han Sans SC", sans-serif; }
+video.subs-zh-hant::cue { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, "PingFang TC", "Microsoft JhengHei", "Noto Sans CJK TC", "Noto Sans TC", "Source Han Sans TC", sans-serif; }
+video.subs-ja::cue { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Yu Gothic", "Meiryo", "Noto Sans CJK JP", "Noto Sans JP", sans-serif; }
+video.subs-ko::cue { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans CJK KR", "Noto Sans KR", sans-serif; }
+video.subs-cjk::cue {
+  font-weight: 600; font-style: normal;
+  text-shadow:
+    .065em 0 #000, .06em .025em #000, .046em .046em #000, .025em .06em #000,
+    0 .065em #000, -.025em .06em #000, -.046em .046em #000, -.06em .025em #000,
+    -.065em 0 #000, -.06em -.025em #000, -.046em -.046em #000, -.025em -.06em #000,
+    0 -.065em #000, .025em -.06em #000, .046em -.046em #000, .06em -.025em #000,
+    0 .08em .2em rgba(0,0,0,.5);
+}
+video.subs-cjk::cue(i) { font-style: normal; }
+
+/* Two languages at once (Kong, Dec 14 2026: "English + Chinese", English on top): one track whose lines are marked
+   with their language (<c.en>, <c.zh>, made by subs-core.js mergeVtt). Smaller and closer together than one language,
+   so up to four lines still leave the picture visible; each language keeps its own fonts.
+   Once video metadata loads, subs-core.js locks exact px sizes (4.8% single / 3.7% dual of the painted video height)
+   via #hs-cue-size so subtitles stay a consistent share of the picture on every window shape and letterboxed film. */
+video.subs-dual::cue { font-size: 74%; line-height: 1.18; }
+/* ::cue also matches every marked-up piece inside a cue: keep those at the cue's size before #hs-cue-size applies. */
+video.subs-dual::cue(.l1), video.subs-dual::cue(.l2), video.subs-dual::cue(i), video.subs-dual::cue(b), video.subs-dual::cue(u) { font-size: 1em; }
+video.subs-dual::cue(.zh) { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", "Noto Sans SC", "Source Han Sans SC", sans-serif; }
+video.subs-dual::cue(.ja) { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Yu Gothic", "Meiryo", "Noto Sans CJK JP", "Noto Sans JP", sans-serif; }
+video.subs-dual::cue(.ko) { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans CJK KR", "Noto Sans KR", sans-serif; }
+video.subs-dual::cue(.zh), video.subs-dual::cue(.ja), video.subs-dual::cue(.ko) {
+  font-weight: 600; font-style: normal;
+  text-shadow:
+    .065em 0 #000, .06em .025em #000, .046em .046em #000, .025em .06em #000,
+    0 .065em #000, -.025em .06em #000, -.046em .046em #000, -.06em .025em #000,
+    -.065em 0 #000, -.06em -.025em #000, -.046em -.046em #000, -.025em -.06em #000,
+    0 -.065em #000, .025em -.06em #000, .046em -.046em #000, .06em -.025em #000,
+    0 .08em .2em rgba(0,0,0,.5);
+}
+
+/* Safari (iPhone, iPad, Mac) adds boxes of its own: a dark background behind marked-up cue text (its built-in
+   ::cue(*) rule) and the "window" box of the device's caption style. Keep both clear, as in other browsers. */
+video::cue(*) { background: transparent !important; }
+video::cue { background: transparent !important; }
+video::-webkit-media-text-track-display-backdrop { background: transparent !important; }
+video::-webkit-media-text-track-region { background: transparent !important; }
+
+/* While styled (ASS) subtitles are drawn over the picture, the plain copy of the same track stays selected but hidden,
+   boxes and all. */
+video.ass-on::cue { color: transparent; background: transparent; text-shadow: none; }
+video.ass-on::-webkit-media-text-track-container { visibility: hidden !important; }

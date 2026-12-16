@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Home Stream</title>
+<script src="$WEBAPIS/webapis/webapis.js"></script>
+<style>
+  html, body { margin: 0; width: 1920px; height: 1080px; overflow: hidden; background: #0b0b0d; color: #f2f2f2; font-family: "SamsungOne", Roboto, Arial, sans-serif; }
+  #boot { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; text-align: center; }
+  .logo { margin-top: 380px; font-size: 64px; font-weight: 300; letter-spacing: 6px; }
+  .logo b { font-weight: 800; color: #e50914; }
+  .spin { width: 84px; height: 84px; margin: 54px auto 0; border-radius: 50%; border: 8px solid rgba(255,255,255,.18); border-top-color: #e50914; animation: spin .9s linear infinite; }
+  .spin.off { display: none; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  #boot-msg { margin-top: 40px; font-size: 30px; color: #bbb; line-height: 1.5; }
+  #boot-actions { margin-top: 44px; }
+  .b { display: inline-block; font-size: 28px; padding: 14px 34px; margin: 0 12px; border-radius: 10px; background: rgba(255,255,255,.16); border: 3px solid transparent; }
+  .b.on { background: #fff; color: #000; }
+  #addr { font-size: 30px; padding: 12px 18px; width: 560px; border-radius: 8px; border: 3px solid #555; background: #1b1b20; color: #fff; display: none; margin: 30px auto 0; }
+  #addr.show { display: block; }
+  #addr:focus { border-color: #fff; }
+  #signin { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; text-align: center; }
+  #signin .logo { margin-top: 170px; }
+  .si-title { margin-top: 40px; font-size: 44px; font-weight: 700; }
+  .si-sub { margin-top: 14px; font-size: 26px; color: #c4c4c4; }
+  .si-sub b { color: #fff; font-weight: 600; }
+  .si-label { width: 640px; margin: 34px auto 10px; text-align: left; font-size: 24px; color: #c4c4c4; }
+  .si-in { display: block; width: 640px; margin: 0 auto; font-size: 32px; padding: 14px 20px; border-radius: 10px; border: 3px solid #6b6b78; background: #1b1b20; color: #fff; box-sizing: border-box; font-family: inherit; }
+  .si-in.on, .si-in:focus { border-color: #fff; outline: none; }
+  .si-btn { width: 640px; margin: 40px auto 0; font-size: 30px; font-weight: 700; padding: 16px 0; border-radius: 10px; background: rgba(255,255,255,.16); border: 3px solid transparent; box-sizing: border-box; }
+  .si-btn.on { background: #fff; color: #000; }
+  .si-link { width: 640px; margin: 18px auto 0; font-size: 24px; padding: 10px 0; border-radius: 10px; color: #c4c4c4; border: 3px solid transparent; box-sizing: border-box; }
+  .si-link.on { border-color: #fff; color: #fff; }
+  .si-msg { width: 640px; margin: 26px auto 0; font-size: 26px; color: #ffd5dc; min-height: 36px; }
+</style>
+</head>
+<body>
+<div id="boot">
+  <div class="logo">HOME<b>STREAM</b></div>
+  <div class="spin" id="boot-spin"></div>
+  <div id="boot-msg">Connecting to Home Stream…</div>
+  <input id="addr" type="text">
+  <div id="boot-actions"></div>
+</div>
+<div id="signin" style="display:none">
+  <div class="logo">HOME<b>STREAM</b></div>
+  <div class="si-title">Sign in</div>
+  <div class="si-sub">to <b id="si-where"></b> · ask Home Stream’s owner for a name and password</div>
+  <div class="si-label">Name</div>
+  <input id="si-name" class="si-in" type="text" autocomplete="off" autocapitalize="none" spellcheck="false">
+  <div class="si-label">Password</div>
+  <input id="si-pass" class="si-in" type="password" autocomplete="off">
+  <div id="si-go" class="si-btn">Sign in</div>
+  <div id="si-other" class="si-link">Use a different address</div>
+  <div id="si-msg" class="si-msg"></div>
+</div>
+<script src="boot.js"></script>
+</body>
+</html>

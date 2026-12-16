@@ -1,0 +1,37 @@
+# Personal media & runtime state (NEVER commit)
+Media/
+data/
+config.json
+COOPERATION.MD
+*.log
+*.pid
+*.tmp
+
+# Downloaded 7TV emotes (re-fetch locally with: node tools/fetch-7tv.js)
+public/emotes/*.webp
+public/emotes/*.gif
+public/emotes/*.png
+public/emotes/emotes.json
+
+# Samsung TV build artifacts, SDK, and private signing certificates
+HomeStream-TV-app.zip
+tools/tv/HomeStream.wgt
+tools/tv/install-log.txt
+tools/tv/cert/
+tools/tv/tizen-studio/
+tools/tv/tizen-studio-data/
+
+# Optional local AI subtitle tools (multi-GB models & binaries)
+tools/translate/dl/
+tools/translate/dl-*/
+tools/translate/llama/
+tools/translate/llama-*/
+tools/translate/models/
+tools/whisper/dl/
+tools/whisper/Faster-Whisper-XXL/
+
+# Dependencies & OS artifacts
+node_modules/
+.DS_Store
+Thumbs.db
+desktop.ini
