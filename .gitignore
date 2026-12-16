@@ -1,5 +1,5 @@
 # Personal media & runtime state (NEVER commit)
-Media/
+/Media/
 data/
 config.json
 COOPERATION.MD

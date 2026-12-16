@@ -28,8 +28,12 @@ Host a live **Watch Party** from any device and invite friends with a one-time l
 ### Dual Subtitles, Styled Anime (ASS) & Netflix-Style Skip Opening
 Display **up to two subtitle languages simultaneously** (e.g. English + Chinese or English + Korean) sized proportionally to the painted video frame, render original anime `.ass` fonts/signs via WebAssembly libass (JASSUB), switch audio tracks per viewer, and jump past intros with automatic chapter-based **Skip Opening** and **Next Episode** prompts.
 
+![HomeStream dual subtitles (English + Chinese) and Skip Opening](docs/media/dual-subtitles.gif)
+
 ### Native 10-Foot Samsung TV App
 Includes a remote-driven 1920×1080 app for Samsung Smart TVs (2018 Tizen 4.0 through modern Tizen) with AVPlay 4K HDR10 playback, Watch Party sync + floating chat overlays, dual subtitles, and automatic over-the-air UI updates from your server.
+
+![HomeStream Samsung TV app navigated with the remote](docs/media/samsung-tv.gif)
 
 ---
 
