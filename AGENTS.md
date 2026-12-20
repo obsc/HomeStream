@@ -15,6 +15,10 @@ HomeStream is a **zero-npm-dependency Node.js** personal media server (`server.j
 | `lib/library.js` | Folder watcher (`Media/`), filename parser (`lib/parse.js`), TMDB/TVMaze metadata fetcher, disk + RAM artwork/still caching |
 | `lib/jobs.js` | On-demand remux/transcode VOD engine, background iPhone-compatible MP4 prep, subtitle extraction, disk cache eviction |
 | `lib/ffmpeg.js` | Codec/container compatibility matrix, hardware encoder auto-detection (`nvenc`, `qsv`, `amf`, `videotoolbox`, optional `libx264`) |
+| `lib/profiles.js` | Watch history by profile, scoped to the household or a remote account |
+| `lib/clips.js` and `lib/clips-ui/` | Host studio, automatic MP4 conversion, highlight export, and expiring clip links |
+| `lib/control.js` and `lib/control-ui/` | Host metrics, work queues, playback, and cache controls |
+| `lib/timing.js` | Windows background timing pass and progress saved in `data/timing.json` |
 | `lib/party.js` | Watch Party state machine, sub-second SSE sync, chat, floating reactions, invite-link guest tokens |
 | `lib/remote.js` | Outside-the-home HTTPS (HTTP/2 + HTTP/1.1) server on port `8443`, Let's Encrypt ACME (`lib/acme.js`), DuckDNS, UPnP (`lib/upnp.js`), user accounts |
 | `lib/tv.js` | Samsung Tizen AVPlay streaming adapter (MPEG-TS live remux/transcode + TV CORS) |
@@ -195,6 +199,10 @@ Media/
 
 ## 5. Operating & Using Key Features
 
+### Before restarting
+
+Check [Control Center](http://localhost:8420/control) on the host for playback, clip exports, and live links. Restarting invalidates all temporary clip links. Check with the owner before expiring a live link. Subtitle timing resumes automatically from saved progress on Windows. Keep `/control` and `/clips` restricted to the host. Only `/clip/<token>` serves a shared recording outside the home.
+
 ### Triggering a Library Rescan or Fixing a Title Match
 - HomeStream auto-detects added/deleted files. To force a rescan on LAN:
   - Use `POST /api/rescan` from the home origin (`http://<lan-ip>:8420`), or restart the server.
@@ -224,6 +232,8 @@ Media/
 ---
 
 ## 6. Critical Rules for AI Agents Modifying This Codebase
+
+Update documentation with every change and commit it alongside the change. Keep README.md current for users and this guide current for operators. Refresh affected screenshots and GIFs in docs/media/ whenever the interface or workflow changes. Use sample data, check the rendered frames and links, and keep personal media, network details, and credentials out of the examples.
 
 1. **Never commit secrets or user data:** Keep `Media/`, `data/`, `config.json`, `COOPERATION.MD`, `tools/tv/cert/`, `tools/tv/tizen-studio*`, `tools/translate/models/`, `tools/whisper/Faster-Whisper-XXL/`, and `public/emotes/*.webp` gitignored.
 2. **Never interrupt active viewers on restart:** Before restarting `server.js`, check:
