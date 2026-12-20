@@ -559,7 +559,8 @@ function serveLibrary(req, res, ctx = HOME) {
   const ir = libraryItemsRows(ctx);
   const status = ctx.remote ? { tmdb: true } : { ...lib.status, jobs: jobs.overview({ brief: true }), tmdb: tmdb.enabled() };
   const me = ctx.remote ? { remote: true, user: ctx.user, role: ctx.role } : { home: true, sharing: remote.brief(), clips: onServerPC(req) };
-  me.profiles = profiles.list(ctx);
+  me.profiles = profiles.list(ctx).map(({ titles, ...person }) =>
+    person.id === (ctx.profile || '') ? { ...person, titles } : person);
   me.profile = ctx.profile || '';
   const tail = `,"status":${JSON.stringify(status)},"me":${JSON.stringify(me)}`;
   const rKey = ctx.remote ? `r:${ctx.user}:${ctx.role}` : me.clips ? 'host-pc' : 'home';
@@ -1303,14 +1304,14 @@ async function handle(req, res, ctx = HOME) { // eslint-disable-line complexity
         lanPostAllowed(req) && !/^https?:/i.test(req.headers.origin || ''));
       if (ctx.guest || ctx.open || (!ctx.remote && !Remote.homePage(req) && !tvClient))
         return send(res, 403, { error: 'Not allowed' });
-      if (req.method === 'GET') return send(res, 200, { profiles: profiles.list(ctx), remote: ctx.remote });
+      if (req.method === 'GET') return send(res, 200, { profiles: profiles.list(ctx).map(({ titles, ...person }) => person), remote: ctx.remote });
       const type = req.headers['content-type'] || '';
       if (req.method !== 'POST' || !(/^application\/json\b/i.test(type) || (ctx.tv && /^text\/plain\b/i.test(type))))
         return send(res, 403, { error: 'Not allowed' });
       const body = await readBody(req).catch(() => null);
       if (!body || (ctx.remote && !remote.sessions[ctx.sid])) return send(res, 400, { error: 'Invalid request' });
-      if (tvClient && body.action !== 'add') return send(res, 403, { error: 'Not allowed' });
-      const result = profiles.change(ctx, body, remote);
+      if (tvClient && !['add', 'saveTitle'].includes(body.action)) return send(res, 403, { error: 'Not allowed' });
+      const result = profiles.change(ctx, body, remote, lib);
       return send(res, result.error ? 400 : 200, result);
     }
     if (b === 'library') return serveLibrary(req, res, ctx);
@@ -1551,6 +1552,7 @@ async function handle(req, res, ctx = HOME) { // eslint-disable-line complexity
   if (!underDir(PUBLIC, file) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) file = path.join(PUBLIC, 'index.html');
   if (file.toLowerCase() === path.join(PUBLIC, 'index.html').toLowerCase()) {
     const s = stampedHtml(file, [
+      ['/tokens.css', path.join(PUBLIC, 'tokens.css')],
       ['/style.css', path.join(PUBLIC, 'style.css')],
       ['/subs.css', path.join(PUBLIC, 'subs.css')],
       ['/emotes.css', path.join(PUBLIC, 'emotes.css')],

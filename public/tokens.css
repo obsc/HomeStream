@@ -1,0 +1,34 @@
+/* Hallmark | shape: app screen | genre: atmospheric | theme: Night screening | signature: coral ticket tabs on ink */
+/* Keep titles and faces legible over bright artwork. */
+:root {
+  --ink: #101116; --panel: #1b1d23; --paper: #fff8ed; --fog: #c2c2c6;
+  --coral: #ff775c; --mint: #65e3bd; --sky: #86caff; --gold: #ffcd65; --rose: #ffa4c4;
+  --shade: #090b12de; --veil: #0d101658; --clear: transparent; --edge: #ffffff29;
+  --body-face: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --display-face: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+  --bg: var(--ink); --bg-2: var(--panel); --text: var(--paper); --muted: var(--fog); --accent: var(--coral);
+}
+:root[data-accent=mint] { --accent: var(--mint) }
+:root[data-accent=sky] { --accent: var(--sky) }
+:root[data-accent=gold] { --accent: var(--gold) }
+:root[data-accent=rose] { --accent: var(--rose) }
+html, body { overflow-x: clip }
+body { font-family: var(--body-face) }
+h1, h2, h3 { font-family: var(--display-face); min-width: 0; overflow-wrap: break-word }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px }
+#picker { background: radial-gradient(ellipse at 50% 18%,var(--panel),var(--ink) 70%) }
+.pick-tile span img, .profile-btn img { display: block; width: 100%; border-radius: inherit }
+.top-actions .profile-btn { padding: 0; width: 36px; height: 36px; overflow: hidden }
+#pick-form { max-width: 470px }
+#pick-form fieldset { border: 0; margin: 0 0 14px; padding: 0; display: flex; justify-content: center }
+#pick-form legend { margin: auto; padding-bottom: 8px }
+#pick-form .choice { background: none; padding: 0; border: 0; border-radius: 24%; width: min(12vw,60px); margin: 4px }
+#pick-form .choice img { display: block; width: 100% }
+#pick-form [aria-pressed=true] { outline: 3px solid var(--paper); outline-offset: 2px }
+#pick-form .swatch { width: 32px; height: 32px; margin: 4px 9px; border-radius: 50% }
+.track-prefs { display: flex; gap: 14px; margin-bottom: 18px; text-align: left }
+.track-prefs label { flex: 1; min-width: 0 }
+.track-prefs select { display: block; margin-top: 6px; width: 100%; padding: 10px; background: var(--panel); border: 1px solid var(--edge); border-radius: 10px; font: inherit; color: inherit }
+@media (prefers-reduced-motion: reduce) {
+  *, *::after, *::before { animation: none !important; transition: none !important; scroll-behavior: auto !important }
+}

@@ -46,3 +46,21 @@ test('control actions reject foreign origins and only sign out the selected devi
   assert.equal(await call(), 200);
   assert.deepEqual(Object.keys(remote.sessions), ['b']);
 });
+
+test('preset settings and watchlists persist per profile and reject invalid inputs', t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hs-list-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const p = new Profiles(dir), home = {}, lib = { db: { items: { movie: {}, show: {} } } };
+  const change = body => p.change(home, body, null, lib);
+  const { id } = change({ action: 'add', name: 'Mina', avatar: 'frog', accent: 'mint', audio: 'ja', subtitles: 'ko' });
+  const save = { action: 'saveTitle', id, key: 'movie', saved: true };
+  assert.ok(change({ ...save, key: '__proto__' }).error);
+  assert.ok(p.change({ remote: true, user: 'other' }, save, null, lib).error);
+  assert.ok(change({ action: 'rename', id, name: 'Mina', avatar: 'https://example.org' }).error);
+  change(save);
+  change(save);
+  change({ action: 'rename', id, name: 'Alex' });
+  assert.deepEqual(new Profiles(dir).list(home)[1], { id, name: 'Alex', avatar: 'frog', accent: 'mint', audio: 'ja', subtitles: 'ko', titles: ['movie'] });
+  assert.equal(p.list(home)[0].titles, undefined);
+  assert.deepEqual(change({ ...save, saved: false }).titles, []);
+});

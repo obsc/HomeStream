@@ -15,6 +15,28 @@
     return body;
   }
   let profile = '';
+  const viewer = () => state.lib?.me?.profiles?.find(p => p.id === profile) || {};
+  const portrait = p => '<img src="/' + esc(p.avatar || 'fox') + '.svg" alt="">';
+  const listed = key => viewer().titles?.includes(key);
+  function listButton(key) {
+    return '<button class="btn btn-ghost" data-list="' + esc(key) + '" aria-pressed="' + !!listed(key) + '">' +
+      (listed(key) ? '✓ My List' : '+ My List') + '</button>';
+  }
+  let savingTitle = false;
+  async function saveTitle(key) {
+    if (savingTitle) return;
+    savingTitle = true;
+    const saved = !listed(key);
+    try {
+      const result = await post('/api/profiles', { action: 'saveTitle', id: profile, key, saved });
+      viewer().titles = result.titles;
+      state.lastLibSig = '';
+      render();
+      for (const btn of $$('.sheet [data-list], #sheet [data-list]')) if (btn.dataset.list === key) btn.outerHTML = listButton(key);
+      toast(saved ? 'Added to My List' : 'Removed from My List');
+    } catch (e) { toast(e.message); }
+    finally { savingTitle = false; }
+  }
   const scoped = url => profile && /^\/api\/(library|item|progress)\b/.test(url) ? url + '?profile=' + encodeURIComponent(profile) : url;
   async function api(url, opts) { return apiRes(await fetch(scoped(url), opts)); }
   const isOutside = () => !!(state.lib && state.lib.me && state.lib.me.remote);
@@ -183,8 +205,9 @@
   }
   function applyLibrary(lib, fromEvent) {
     const newOnes = state.known ? lib.items.filter((i) => !state.known.has(i.key)) : [];
-    const sig = JSON.stringify([lib.items, lib.rows]);
+    const sig = JSON.stringify([lib.items, lib.rows, lib.me?.profiles]);
     state.lib = lib;
+    document.documentElement.dataset.accent = viewer().accent || 'coral';
     if (sig !== state.lastLibSig) {
       state.lastLibSig = sig;
       itemCache.clear();
@@ -212,7 +235,7 @@
   // titles are under MCU and under Movies / TV Shows too).
   const CATEGORY_NAMES = { mcu: 'MCU', movie: 'Movies', show: 'TV Shows', anime: 'Anime' };
   const categoryOf = (it) => it.category || it.type;
-  const inView = (it) => !!it && (state.view === 'home' || (state.view === 'mcu' ? !!it.mcu : categoryOf(it) === state.view));
+  const inView = (it) => state.view === 'list' ? !!it && listed(it.key) : !!it && (state.view === 'home' || (state.view === 'mcu' ? !!it.mcu : categoryOf(it) === state.view));
 
   function heroCandidates() {
     const items = state.lib.items.filter(inView);
@@ -222,7 +245,7 @@
 
   function renderHero() {
     const hero = $('#hero');
-    const list = state.query ? [] : heroCandidates();
+    const list = state.query || state.view === 'list' ? [] : heroCandidates();
     const it = list.length ? list[state.heroIdx % list.length] : null;
     if (!it) { hero.innerHTML = ''; hero.classList.add('small'); return; }
     hero.classList.toggle('small', !it.backdrop);
@@ -233,7 +256,7 @@
         <p class="hero-overview">${esc(it.overview)}</p>
         <div class="hero-actions">
           <button class="btn btn-play" data-play="${esc(it.key)}">${ICON_PLAY}${it.resume ? (it.resume.next ? 'Play Next' : 'Resume') : 'Play'}</button>
-          <button class="btn btn-ghost" data-info="${esc(it.key)}">${ICON_INFO}More Info</button>
+          <button class="btn btn-ghost" data-info="${esc(it.key)}">${ICON_INFO}More Info</button>${listButton(it.key)}
         </div>
       </div>`;
   }
@@ -294,7 +317,9 @@
       const hits = items.filter((i) => i.title.toLowerCase().includes(q) || i.genres.some((g) => g.toLowerCase().includes(q)) || String(i.year || '').includes(q));
       rowsEl.innerHTML = `<div class="row"><h2>${hits.length ? `Results for “${esc(state.query)}”` : `Nothing matches “${esc(state.query)}”`}</h2><div class="grid">${hits.map((it) => posterCard(it)).join('')}</div></div>`;
     } else {
-      const rows = rowsForView();
+      const rows = state.view === 'list' ? [] : rowsForView();
+      const saved = (viewer().titles || []).filter(k => state.byKey.has(k));
+      if (state.view === 'home' && saved.length) rows.splice(rows[0]?.kind === 'continue' ? 1 : 0, 0, { title: 'My List', keys: saved });
       let group = null;
       let html = rows.map((r, ri) => {
         let cards;
@@ -313,7 +338,11 @@
         return `${head}<section class="row${r.group ? ' in-group' : ''}">${rowTitle}`
           + `<div class="row-track at-start">${ARROW_PREV}<div class="scroller" data-row="${esc(`${r.kind || ''}|${r.category || ''}|${r.title}`)}">${cards.join('')}</div>${ARROW_NEXT}</div></section>`;
       }).join('');
-      if (state.view !== 'home') {
+      if (state.view === 'list') {
+        html = '<section class="row"><h2>My List</h2>' + (saved.length
+          ? '<div class="grid">' + saved.map(k => posterCard(state.byKey.get(k))).join('') + '</div>'
+          : '<p>Choose + My List on a movie or show to save it here.</p>') + '</section>';
+      } else if (state.view !== 'home') {
         const all = items.filter(inView).sort((a, b) => a.title.localeCompare(b.title));
         html += `<section class="row"><h2>All ${CATEGORY_NAMES[state.view] || ''} A–Z</h2><div class="grid">${all.map((it) => posterCard(it)).join('')}</div></section>`;
       }
@@ -367,7 +396,7 @@
       <div class="sheet-hero ${it.backdrop ? '' : 'no-art'}" style="${it.backdrop ? `background-image:url('${esc(it.backdrop)}')` : `background:${fallbackBg(it)}`}">
         <div>
           ${it.logo ? `<img class="hero-logo" src="${esc(it.logo)}" alt="${esc(it.title)}">` : `<h1>${esc(it.title)}</h1>`}
-          <div class="hero-actions"><button class="btn btn-play" id="d-play">${ICON_PLAY}${esc(playLabel)}${remaining}</button>
+          <div class="hero-actions"><button class="btn btn-play" id="d-play">${ICON_PLAY}${esc(playLabel)}${remaining}</button>${listButton(it.key)}
           ${it.resume && it.resume.position ? `<button class="btn btn-ghost" id="d-restart">${ICON_RESTART}Start Over</button>` : ''}</div>
         </div>
       </div>
@@ -1101,7 +1130,9 @@
   const subsKey = () => (P.item && P.item.key) || P.fileId || '';
   const subsChoices = () => HSSubs.readChoices(store);
   function pickSubs() {
-    return HSSubs.pickSubs(subTracks().map((t) => ({ t, ...subInfo(t) })), (subsChoices()[subsKey()] || {}).pick);
+    const lang = viewer().subtitles;
+    const fallback = lang === 'off' ? 'off' : lang ? { base: lang } : null;
+    return HSSubs.pickSubs(subTracks().map((t) => ({ t, ...subInfo(t) })), subsChoices()[subsKey()]?.pick || fallback);
   }
   function applyDefaultSubs() {
     if (!P.plan) return;
@@ -1232,7 +1263,7 @@
   }
   // The track picked before for this show or movie, found again in this file by language (and name).
   function savedAudio(list) {
-    const saved = (audioChoices()[audioKey()] || {}).pick;
+    const saved = audioChoices()[audioKey()]?.pick || (viewer().audio && { lang: viewer().audio });
     if (!saved || !list || list.length < 2) return undefined;
     const same = list.filter((a) => (saved.lang ? a.lang === saved.lang : a.name === saved.name) && !!a.extra === !!saved.extra);
     const hit = same.find((a) => a.detail === saved.detail) || same[0];
@@ -1521,7 +1552,7 @@
       btn.className = 'top-btn profile-btn';
       btn.title = 'Switch profile · ' + name;
       btn.setAttribute('aria-label', btn.title);
-      btn.textContent = Array.from(name)[0].toUpperCase();
+      btn.innerHTML = portrait(viewer());
       btn.onclick = () => location.reload();
       el.append(btn);
     }
@@ -1532,7 +1563,52 @@
     const grid = $('#pick-grid'), form = $('#pick-form'), input = $('input', form);
     const status = $('#pick-status'), manage = $('#pick-manage'), retry = $('#pick-retry');
     const heading = $('#pick-title');
-    let editing = false, target = null, busy = false;
+    let editing = false, target = null, busy = false, settings = {};
+    function options(person, index) {
+      const avatars = ['fox', 'bear', 'cat', 'panda', 'bunny', 'frog'];
+      const accents = ['coral', 'mint', 'sky', 'gold', 'rose'];
+      const langs = { en: 'English', ko: 'Korean', zh: 'Chinese', ja: 'Japanese', es: 'Spanish', fr: 'French', de: 'German' };
+      settings = { avatar: person?.avatar || avatars[index % avatars.length], accent: person?.accent || 'coral',
+        audio: person?.audio || '', subtitles: person?.subtitles || '' };
+      const box = $('#pick-options');
+      box.replaceChildren();
+      for (const field of ['avatar', 'accent']) {
+        const group = document.createElement('fieldset');
+        const face = field === 'avatar';
+        group.innerHTML = '<legend>' + (face ? 'Picture' : 'Accent color') + '</legend>';
+        for (const value of face ? avatars : accents) {
+          const button = document.createElement('button');
+          button.type = 'button';
+          button.title = value;
+          button.setAttribute('aria-label', value);
+          button.className = face ? 'choice' : 'choice swatch';
+          if (face) button.innerHTML = portrait({ avatar: value });
+          else button.style.background = 'var(--' + value + ')';
+          button.setAttribute('aria-pressed', settings[field] === value);
+          button.onclick = () => {
+            settings[field] = value;
+            for (const child of group.querySelectorAll('button')) child.setAttribute('aria-pressed', child === button);
+          };
+          group.append(button);
+        }
+        box.append(group);
+      }
+      const prefs = document.createElement('div');
+      prefs.className = 'track-prefs';
+      for (const field of ['audio', 'subtitles']) {
+        const label = document.createElement('label');
+        label.textContent = field === 'audio' ? 'Audio' : 'Subtitles';
+        const select = document.createElement('select');
+        select.add(new Option('Automatic', ''));
+        if (field === 'subtitles') select.add(new Option('Off', 'off'));
+        for (const [value, name] of Object.entries(langs)) select.add(new Option(name, value));
+        select.value = settings[field];
+        select.onchange = () => { settings[field] = select.value; };
+        label.append(select);
+        prefs.append(label);
+      }
+      box.append(prefs);
+    }
     function draw(people) {
       heading.textContent = editing ? 'Manage profiles' : 'Who’s watching?';
       form.hidden = true;
@@ -1545,7 +1621,7 @@
         tile.className = 'pick-tile';
         const icon = document.createElement('span');
         icon.setAttribute('aria-hidden', 'true');
-        icon.textContent = person ? Array.from(person.name)[0].toUpperCase() : '+';
+        icon.innerHTML = person ? portrait(person) : '+';
         if (!person) tile.classList.add('pick-add');
         tile.append(icon, person ? person.name : 'Add profile');
         tile.onclick = () => {
@@ -1558,6 +1634,7 @@
           $('#pick-remove').hidden = !person?.id;
           $('#pick-save').textContent = person ? 'Save changes' : 'Create profile';
           status.textContent = person ? '' : 'A fresh start with separate watch progress and track choices.';
+          options(person, person ? 0 : people.length);
           input.value = person?.name || '';
           input.focus();
         };
@@ -1590,7 +1667,7 @@
       if (busy) return;
       busy = true;
       let result;
-      try { result = await post('/api/profiles', { action, id: target?.id, name: input.value }); }
+      try { result = await post('/api/profiles', { action, id: target?.id, name: input.value, ...settings }); }
       catch (e) { busy = false; status.textContent = e.message; return; }
       if (action === 'add') return enter(result.id);
       openProfiles();
@@ -1788,6 +1865,8 @@
       }
       return;
     }
+    const save = e.target.closest('[data-list]');
+    if (save) return saveTitle(save.dataset.list);
     const t = e.target.closest('[data-key],[data-play],[data-info],[data-close],[data-nav]');
     if (!t) return;
     if (t.dataset.nav) {

@@ -300,6 +300,10 @@ function preferenceSuffix() {
   const id = profile || (me && me.remote && me.role !== 'owner' ? me.user : '');
   return id ? '.' + id : '';
 }
+function viewer() {
+  const me = state.lib && state.lib.me;
+  return ((me && me.profiles) || []).find(p => p.id === profile) || {};
+}
 function renderHome() {
   const lib = state.lib; if (!lib) return;
   const root = $('#screen-home');
@@ -310,6 +314,7 @@ function renderHome() {
   let body = '';
   const items = lib.items;
   if (state.tab === 'home') {
+    body += rowHtml('My List', (viewer().titles || []).map(k => state.byKey[k]).filter(Boolean), 'saved');
     body += partyRowHtml(); // right above Continue Watching
     for (const r of lib.rows) if (!r.group) body += rowHtml(r.title, r.keys.map((k) => state.byKey[k]).filter(Boolean), r.kind); // the MCU tab's own rows stay in that tab
   } else {
@@ -416,6 +421,8 @@ function renderDetails(item, keepSeason) {
   else if (isShow) { const first = firstEpisode(item); if (first) playSub = `S${first.season}:E${first.episode}`; }
   const buttons = [`<div class="btn primary fx" data-act="play">${ICON.play}<span>${playLabel}${playSub ? ` <small>${esc(playSub)}</small>` : ''}</span></div>`];
   if (r && r.position > 0) buttons.push(`<div class="btn fx" data-act="restart">${ICON.restart}<span>${isShow ? 'Play episode from start' : 'Start over'}</span></div>`);
+  const saved = (viewer().titles || []).indexOf(item.key) >= 0;
+  buttons.push('<div class="btn fx" data-act="save"><span>' + (saved ? 'Remove from My List' : '+ My List') + '</span></div>');
   if (r) buttons.push(`<div class="btn fx" data-act="clear-cw">${ICON.close}<span>Remove from Continue Watching</span></div>`);
   const file = !isShow && item.files && item.files[0];
   const audioNames = file && file.audio && file.audio.length > 1 ? uniq(file.audio.filter((a) => !a.extra).map((a) => a.name)).join(', ') : '';
@@ -437,6 +444,14 @@ function renderDetails(item, keepSeason) {
       const act = b.getAttribute('data-act');
       if (act === 'play') playResume(item);
       if (act === 'restart') { const f = resumeFile(item); if (f) startPlayback(item, f, 0); }
+      if (act === 'save') {
+        api('/api/profiles', { method: 'POST', headers: { 'Content-Type': /\/t\//.test(SERVER) ? 'text/plain' : 'application/json' },
+          body: JSON.stringify({ action: 'saveTitle', key: item.key, id: profile, saved: !saved }) }).then(result => {
+          viewer().titles = result.titles;
+          state.stale = true;
+          renderDetails(item, state.season);
+        }).catch(e => toast(e.message, 2500));
+      }
       if (act === 'clear-cw') {
         post('/api/progress', { clear: true, itemKey: item.key }).then(() => {
           state.stale = true;
@@ -1160,13 +1175,17 @@ const subsKey = () => (P.item && P.item.key) || P.fileId;
 function pickSubs(list) {
   const infos = list.map((t, i) => Object.assign({ i }, subInfo(t)));
   const saved = (store.get('hs.tv.subs' + preferenceSuffix(), {})[subsKey()] || {}).pick;
-  if (saved === 'off') return -1;
+  if (saved === 'off' || (!saved && viewer().subtitles === 'off')) return -1;
   const best = (match, script, label, forced) => {
     const score = (x) => (x.forced === !!forced ? 16 : 0) + (x.sdh ? 0 : 2) + (script && x.script === script ? 4 : 0) + (label && x.label === label ? 1 : 0);
     return infos.filter(match).reduce((a, b) => (!a || score(b) > score(a) ? b : a), null);
   };
   let x = saved && best((y) => (saved.base ? y.base === saved.base : y.label === saved.label), saved.script, saved.label, saved.forced);
   if (x) return x.i;
+  if (!saved && viewer().subtitles) {
+    x = best(y => y.base === viewer().subtitles);
+    if (x) return x.i;
+  }
   x = best((y) => y.base === 'en');
   if (x) return x.i;
   x = best((y) => y.base === 'zh', 'zh-Hans');
@@ -1381,6 +1400,10 @@ function setSubText(bottom, top, dual) {
 // itself; a converted stream holds one track, so switching asks for a new stream. A pick is remembered per title.
 function savedAudio(list) {
   const saved = (store.get('hs.tv.audio' + preferenceSuffix(), {})[(P.item && P.item.key) || ''] || {}).pick;
+  if (!saved && list && viewer().audio) {
+    const idx = list.findIndex(a => !a.extra && a.lang === viewer().audio);
+    return idx < 0 ? null : idx;
+  }
   if (!saved || !list || list.length < 2) return null;
   const same = list.filter((a) => (saved.lang ? a.lang === saved.lang : a.name === saved.name) && !!a.extra === !!saved.extra);
   const hit = same.filter((a) => a.detail === saved.detail)[0] || same[0];
@@ -1997,7 +2020,7 @@ function pickProfiles(data) {
   for (let i = 0; i < people.length; i += 4) {
     const cards = people.slice(i, i + 4).map(p =>
       '<div class="fx tv-person' + (p ? '' : ' tv-add') + '"><b>' +
-      (p ? esc(Array.from(p.name)[0].toUpperCase()) : '+') + '</b>' +
+      (p ? '<img width="188" height="188" alt="" src="' + esc(abs('/' + (p.avatar || 'fox') + '.svg')) + '">' : '+') + '</b>' +
       esc(p ? p.name : 'Add profile') + '</div>').join('');
     rows.push('<div class="nav-row">' + cards + '</div>');
   }
