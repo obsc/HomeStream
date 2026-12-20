@@ -49,10 +49,24 @@ function best(a, b, from, to) {
   return { offset: (k - r) * STEP, height: +score[k].toFixed(3), sure: +((score[k] - mean) / (sd || 1)).toFixed(1), now: +score[r].toFixed(3) };
 }
 /** cues against loudness(): { offset (ms to add to the subtitle), height, sure, now, talk, parts: [{ offset, sure }] } */
+function activity(cues, n) {
+  const on = new Float32Array(n);
+  for (const c of cues) if (c.end - c.start < 10000) {
+    on.fill(1, Math.max(0, Math.round(c.start / STEP)), Math.max(0, Math.round(Math.min(c.end, c.start + 7000) / STEP)));
+  }
+  return flat(on);
+}
+// Measure what will actually play, without searching for a second corrective delay.
+function score(cues, loud) {
+  const a = flat(loud), b = activity(cues, loud.length);
+  let ab = 0, aa = 0, bb = 0;
+  for (let i = 0; i < a.length; i++) {
+    ab += a[i] * b[i]; aa += a[i] * a[i]; bb += b[i] * b[i];
+  }
+  return ab / Math.sqrt(aa * bb || 1);
+}
 function check(cues, loud) {
-  const a = flat(loud); const on = new Float32Array(loud.length);
-  for (const c of cues) if (c.end - c.start < 10000) for (let i = Math.max(0, Math.round(c.start / STEP)); i < Math.min(on.length, Math.round(Math.min(c.end, c.start + 7000) / STEP)); i++) on[i] = 1;
-  const b = flat(on); const n = loud.length;
+  const n = loud.length, a = flat(loud), b = activity(cues, n);
   const r = best(a, b, 0, n);
   // Share of lines with sound above the level around them in their first two seconds.
   const lines = cues.filter((c) => c.end - c.start < 10000 && c.start / STEP + 2 < n);
@@ -65,9 +79,8 @@ function check(cues, loud) {
 // (0.012: lines moved on purpose went back to within 0.1-0.4 s in 8 episodes; at 0.008 songs already pulled lines 4 s off.)
 const JUMP = 0.012;
 function align(cues, loud) {
-  const a = flat(loud); const on = new Float32Array(loud.length);
-  for (const c of cues) if (c.end - c.start < 10000) for (let i = Math.max(0, Math.round(c.start / STEP)); i < Math.min(on.length, Math.round(Math.min(c.end, c.start + 7000) / STEP)); i++) on[i] = 1;
-  const b = flat(on); const r = 4000 / STEP; const D = 2 * r + 1; const size = 20000 / STEP; const blocks = Math.ceil(a.length / size);
+  const a = flat(loud), b = activity(cues, loud.length);
+  const r = 4000 / STEP; const D = 2 * r + 1; const size = 20000 / STEP; const blocks = Math.ceil(a.length / size);
   let aa = 0; let bb = 0; for (let i = 0; i < a.length; i++) { aa += a[i] * a[i]; bb += b[i] * b[i]; } const norm = Math.sqrt(aa * bb) || 1;
   let sum = new Float64Array(D); const from = [];
   for (let k = 0; k < blocks; k++) {
@@ -110,13 +123,39 @@ const FITS = 0.1; // agreement with the speech: 0.14-0.42 for right subtitles, a
 /** The subtitle moved to the speech, or the verdict that it doesn't belong there: { cues, height, moved (largest move, ms),
  *  moves, bad }. own: lines of a track that came with the video; when those don't fit the sound either (a film full of
  *  music), the sound can't tell and nothing is refused or moved. */
+// Refuse changes that reverse cues, add overlaps or reduce reading time.
+function safeTiming(original, candidate) {
+  return original.length === candidate.length && candidate.every((c, i) => {
+    const o = original[i], prev = candidate[i - 1];
+    return c.start >= 0 && c.end > c.start && c.end - c.start >= o.end - o.start &&
+      (!prev || (c.start >= prev.start && (original[i - 1].end > o.start || prev.end <= c.start)));
+  });
+}
 function fit(cues, loud, own) {
-  const before = check(cues, loud); const al = align(cues, loud); const after = check(al.cues, loud);
-  const moved = Math.max(...al.moves.map((m) => Math.abs(m.offset)));
-  if (after.height < FITS) return { cues, height: after.height, moved: 0, moves: [], bad: !own || check(align(own, loud).cues, loud).height >= FITS * 1.5 };
-  // Less than 0.2 s isn't noticed: leave it.
-  if (moved < 200 || after.height <= before.now) return { cues, height: before.now, moved: 0, moves: [], bad: false };
-  return { cues: al.cues, height: after.height, was: before.now, moved, moves: al.moves, bad: false };
+  const before = check(cues, loud);
+  const initial = score(cues, loud);
+  let winner = { cues, height: initial, moved: 0, moves: [] };
+  function consider(candidate, moves) {
+    const moved = moves.reduce((m, x) => Math.max(m, Math.abs(x.offset)), 0);
+    if (moved < 200 || !safeTiming(cues, candidate)) return;
+    const height = score(candidate, loud);
+    if (height >= FITS && height >= winner.height + 0.005) {
+      winner = { cues: candidate, height, moved, moves, was: before.now };
+    }
+  }
+  // Test the full +/-8s peak first. Only prefer individual cuts if they improve on it.
+  if (cues.length >= 10 && before.sure >= 3 && Math.abs(before.offset) >= 200) {
+    const d = before.offset;
+    consider(cues.map(c => ({ ...c, start: c.start + d, end: c.end + d })), [{ at: cues[0].start, offset: d }]);
+  }
+  if (cues.length >= 10) {
+    const local = align(cues, loud);
+    consider(local.cues, local.moves);
+  }
+  // Weak evidence is not enough to discard a track with a plausible peak.
+  winner.bad = cues.length >= 10 && before.height > 0 && winner.height < FITS && before.height < FITS && (!own || score(own, loud) >= FITS * 1.5);
+  winner.height = +winner.height.toFixed(3);
+  return winner;
 }
 /** Share of cues whose start lands within `tol` ms of a reference cue start. */
 function cueStartHits(cues, refStarts, shift = 0, tol = 250) {
@@ -134,7 +173,7 @@ function cueStartHits(cues, refStarts, shift = 0, tol = 250) {
  *  2) Gently snaps 1-to-1 overlapping cue edges within 350 ms so both languages appear and vanish together.
  *  Never degrades voice alignment (checked against `loud` when given) and never clips or overlaps cues. */
 function alignToRef(cues, refCues, loud = null) {
-  if (!Array.isArray(cues) || cues.length < 20 || !Array.isArray(refCues) || refCues.length < 20) {
+  if (!loud || !Array.isArray(cues) || cues.length < 20 || !Array.isArray(refCues) || refCues.length < 20) {
     return { cues, residualMs: 0, snapped: 0, hitsBefore: 0, hitsAfter: 0 };
   }
   const refs = refCues.filter((r) => r.end > r.start && r.end - r.start < 12000).sort((a, b) => a.start - b.start);
@@ -142,7 +181,8 @@ function alignToRef(cues, refCues, loud = null) {
   const refStarts = refs.map((r) => r.start);
   let work = [...cues].sort((a, b) => a.start - b.start).map((c) => ({ ...c }));
   const hitsBefore = +cueStartHits(work, refStarts, 0, 250).toFixed(3);
-  const voiceBefore = loud ? check(work, loud).now : null;
+  const voiceBefore = score(work, loud);
+  if (voiceBefore < FITS) return { cues, residualMs: 0, snapped: 0, hitsBefore, hitsAfter: hitsBefore };
 
   // 1. Residual global shift in [-600, +600] ms (20 ms steps)
   let bestDelta = 0; let bestHits = hitsBefore;
@@ -153,60 +193,64 @@ function alignToRef(cues, refCues, loud = null) {
   let residualMs = 0;
   if (Math.abs(bestDelta) >= 60 && bestHits >= hitsBefore + 0.04 && bestHits >= 0.25) {
     const shifted = work.map((c) => ({ ...c, start: Math.max(0, c.start + bestDelta), end: Math.max(200, c.end + bestDelta) }));
-    if (!loud || check(shifted, loud).now >= voiceBefore - 0.015) {
+    if (safeTiming(work, shifted) && score(shifted, loud) >= voiceBefore) {
       work = shifted;
       residualMs = bestDelta;
     }
   }
 
   // 2. Overlap-verified cue-edge snapping (<= 350 ms) with 1-to-1 boundary protection
-  const voicePreSnap = loud ? check(work, loud).now : null;
+  const voicePreSnap = score(work, loud);
   const matchedRef = new Array(work.length).fill(-1);
-  const claims = new Map(); // refIdx -> [workIdx...]
+  // A translation can split one cue or span several. Only snap unambiguous pairs.
+  const claims = new Uint32Array(refs.length);
   let rHead = 0;
   for (let i = 0; i < work.length; i++) {
     const c = work[i]; const cDur = c.end - c.start;
     if (cDur <= 0 || cDur > 10000) continue;
     while (rHead < refs.length && refs[rHead].end < c.start - 400) rHead++;
-    let bestJ = -1; let bestOv = 0;
+    let bestJ = -1, overlaps = 0;
     for (let j = rHead; j < refs.length && refs[j].start <= c.end + 400; j++) {
       const r = refs[j];
       const ov = Math.min(c.end, r.end) - Math.max(c.start, r.start);
       if (ov <= 0) continue;
+      overlaps++; claims[j]++;
       const minDur = Math.min(cDur, r.end - r.start);
-      if (ov >= 0.5 * minDur && ov > bestOv && (Math.abs(c.start - r.start) <= 350 || Math.abs(c.end - r.end) <= 350)) {
-        bestOv = ov; bestJ = j;
+      if (ov >= 0.5 * minDur && (Math.abs(c.start - r.start) <= 350 || Math.abs(c.end - r.end) <= 350)) {
+        bestJ = j;
       }
     }
-    if (bestJ >= 0) {
-      matchedRef[i] = bestJ;
-      if (!claims.has(bestJ)) claims.set(bestJ, []);
-      claims.get(bestJ).push(i);
-    }
+    if (overlaps === 1) matchedRef[i] = bestJ;
   }
 
   const cand = work.map((c) => ({ ...c }));
   let snapped = 0;
   for (let i = 0; i < cand.length; i++) {
     const j = matchedRef[i]; if (j < 0) continue;
-    const r = refs[j]; const list = claims.get(j);
+    if (claims[j] !== 1) continue;
+    const r = refs[j];
     const orig = work[i]; const c = cand[i];
     let changed = false;
-    if (list[0] === i && Math.abs(orig.start - r.start) <= 350 && Math.abs(orig.start - r.start) >= 30) {
+    if (Math.abs(orig.start - r.start) <= 350 && Math.abs(orig.start - r.start) >= 30) {
       const prevEnd = i > 0 && work[i - 1].end <= orig.start ? cand[i - 1].end : 0;
       const ns = Math.max(prevEnd, r.start);
       if (c.end - ns >= Math.min(500, orig.end - orig.start)) { c.start = ns; changed = true; }
     }
-    if (list[list.length - 1] === i && Math.abs(orig.end - r.end) <= 350 && Math.abs(orig.end - r.end) >= 30) {
+    if (Math.abs(orig.end - r.end) <= 350 && Math.abs(orig.end - r.end) >= 30) {
       const nextStart = i + 1 < work.length && orig.end <= work[i + 1].start ? work[i + 1].start : Infinity;
       const ne = Math.min(nextStart, r.end);
       if (ne - c.start >= Math.min(500, orig.end - orig.start)) { c.end = ne; changed = true; }
     }
-    if (changed) snapped++;
+    if (c.end - c.start < orig.end - orig.start) cand[i] = { ...orig };
+    else if (changed && (c.start !== orig.start || c.end !== orig.end)) snapped++;
   }
   let out = work;
-  if (snapped && (!loud || check(cand, loud).now >= voicePreSnap - 0.015)) out = cand; else snapped = 0;
+  if (snapped && safeTiming(work, cand) && score(cand, loud) >= voicePreSnap &&
+      cueStartHits(cand, refStarts) >= cueStartHits(work, refStarts)) out = cand; else snapped = 0;
   const hitsAfter = +cueStartHits(out, refStarts, 0, 250).toFixed(3);
+  if (hitsAfter < hitsBefore || score(out, loud) < voiceBefore) {
+    return { cues, residualMs: 0, snapped: 0, hitsBefore, hitsAfter: hitsBefore };
+  }
   return { cues: out, residualMs, snapped, hitsBefore, hitsAfter };
 }
 const cuesOf = (file) => z.parseAny(z.decode(fs.readFileSync(file)).text).cues;
@@ -220,7 +264,7 @@ function doneBefore(key, file) {
   }
   return fs.statSync(file).mtimeMs <= (listed.get(key.toLowerCase()) || 0);
 }
-module.exports = { loudness, loudnessOf, check, align, fit, alignToRef, cueStartHits, cuesOf, doneBefore };
+module.exports = { loudness, loudnessOf, check, score, safeTiming, align, fit, alignToRef, cueStartHits, cuesOf, doneBefore };
 
 if (require.main === module) (async () => {
   const [video, ...subs] = process.argv.slice(2); const cfg = JSON.parse(fs.readFileSync(`${__dirname}/../config.json`, 'utf8').replace(/^﻿/, ''));

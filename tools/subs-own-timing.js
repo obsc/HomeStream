@@ -118,6 +118,11 @@ async function one(f, item, offsets) {
     if (r.most < 200) { r.result = 'good'; continue; }
     if (t.styled) { r.result = 'off, styled: left alone'; continue; }
     if (offsets[`${f.id}/${t.name}`]) { r.result = 'off, moved before: left alone'; continue; }
+    const candidate = moveCues(t.cues, curve);
+    if (!S.safeTiming(t.cues, candidate) || S.score(candidate, loud) <= S.score(t.cues, loud)) {
+      r.result = 'uncertain: left alone'; r.after = r.before; continue;
+    }
+    r.after = +S.score(candidate, loud).toFixed(3);
     r.result = FIX ? 're-timed' : 'would re-time';
     if (!FIX) continue;
     const moved = moveText(t.text, curve); if (t.shown === t.cased) backup(t.cased);
@@ -129,7 +134,8 @@ async function one(f, item, offsets) {
     for (const l of ['zh', 'ko']) {
       const file = `${base}.${l}.srt`; if (!fs.existsSync(file)) continue;
       const text = textOf(file); const cues = z.parseAny(text).cues; const same = cues.filter((c) => starts.has(c.start)).length >= 0.8 * cues.length; // translated from it
-      if (same || S.check(moveCues(cues, curve), loud).now >= S.fit(cues, loud).height + 0.01) { backup(file); put(file, moveText(text, curve, true)); (r.along = r.along || []).push(`${l}.srt`); }
+      const movedCues = moveCues(cues, curve);
+      if (S.safeTiming(cues, movedCues) && S.score(movedCues, loud) >= S.score(cues, loud) + (same ? 0.005 : 0.01)) { backup(file); put(file, moveText(text, curve, true)); (r.along = r.along || []).push(`${l}.srt`); }
     }
   }
   return res;

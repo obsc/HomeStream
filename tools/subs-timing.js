@@ -47,7 +47,7 @@ function work() {
       const added = !ours && !!rec && rec.status === 'ok';
       if (!argv.includes('--all') && !EACH && (argv.includes('--translated') ? !ours : ours || !rec || rec.status !== 'ok')) continue;
       const st = fs.statSync(file); const was = state[file];
-      if (was && was.mtimeMs === st.mtimeMs && (was.result !== 'would move' && was.result !== 'would reject')) continue;
+      if (was && was.result !== 'error' && was.mtimeMs === st.mtimeMs && (was.result !== 'would move' && was.result !== 'would reject')) continue;
       if (S.doneBefore(file, file)) continue;
       out.push({ f, l, file, fix: FIX && !(EACH && l === 'en' && !ours && !added), keep: EACH && !added, copy: /Simplified copy/.test((rec && rec.method) || '') });
     }
@@ -70,7 +70,9 @@ function work() {
       if (!r.bad && own && own.cues && own.cues.length >= 20 && S.check(own.cues, loud).now >= 0.1) {
         const d = S.alignToRef(r.cues, own.cues, loud);
         if (d.residualMs || d.snapped >= Math.max(10, Math.round(0.08 * r.cues.length))) {
+          r.was ??= r.height;
           r.cues = d.cues;
+          r.height = +S.score(d.cues, loud).toFixed(3);
           dual = { residualMs: d.residualMs, snapped: d.snapped, hitsBefore: d.hitsBefore, hitsAfter: d.hitsAfter };
         }
       }
