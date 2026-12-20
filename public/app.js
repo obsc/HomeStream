@@ -234,7 +234,19 @@
 
   // The tabs: MCU, Movies, TV Shows and Anime (anime series are only under Anime; anime films are under Movies; MCU
   // titles are under MCU and under Movies / TV Shows too).
-  const CATEGORY_NAMES = { mcu: 'MCU', movie: 'Movies', show: 'TV Shows', anime: 'Anime' };
+  const browse = $('.nav .browse');
+  const CATEGORY_NAMES = Object.fromEntries($$('a', browse).map(a => [a.dataset.nav, a.textContent]));
+  for (const event of ['click', 'focusin']) {
+    document.addEventListener(event, e => {
+      if (!browse.contains(e.target)) browse.open = false;
+    });
+  }
+  browse.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && browse.open) {
+      browse.open = false;
+      $('summary', browse).focus();
+    }
+  });
   const categoryOf = (it) => it.category || it.type;
   const inView = (it) => state.view === 'list' ? !!it && listed(it.key) : !!it && (state.view === 'home' || (state.view === 'mcu' ? !!it.mcu : categoryOf(it) === state.view));
 
@@ -301,7 +313,7 @@
     // A tab: its titles you're partway through, its Critically Acclaimed and Animated rows, then all of them A–Z (added in render).
     // The MCU tab also has its Chronological Order and Release Order rows.
     return rows.filter((r) => r.kind === 'continue' || ((r.kind === 'acclaimed' || r.kind === 'animated') && r.category === state.view) || (state.view === 'mcu' && r.kind === 'mcu'))
-      .map((r) => ({ ...r, group: null, keys: r.keys.filter((k) => inView(state.byKey.get(k))) }))
+      .map((r) => ({ ...r, group: r.kind === 'mcu' ? CATEGORY_NAMES.mcu : null, keys: r.keys.filter((k) => inView(state.byKey.get(k))) }))
       .filter((r) => r.keys.length);
   }
 
@@ -368,7 +380,7 @@
         group = r.group || null;
         const rowTitle = r.kind === 'continue'
           ? `<div class="row-head"><h2>${esc(r.title)}</h2><button class="row-clear" type="button" data-clear-cw="${state.view === 'home' ? 'all' : 'view'}" title="Clear Continue Watching">Clear all</button></div>`
-          : `<h2>${esc(r.title)}</h2>`;
+          : `<h2>${esc(r.category === 'mcu' ? CATEGORY_NAMES.mcu : r.title)}</h2>`;
         return `${head}<section class="row${r.group ? ' in-group' : ''}">${rowTitle}`
           + `<div class="row-track at-start">${ARROW_PREV}<div class="scroller" data-row="${esc(`${r.kind || ''}|${r.category || ''}|${r.title}`)}">${cards.join('')}</div>${ARROW_NEXT}</div></section>`;
       }).join('');
@@ -1968,7 +1980,16 @@
     if (t.dataset.nav) {
       e.preventDefault();
       state.view = t.dataset.nav; state.heroIdx = 0; state.query = ''; $('#search').value = ''; $('.search').classList.remove('has-q');
-      $$('.nav a').forEach((a) => a.classList.toggle('active', a.dataset.nav === state.view));
+      $$('.nav a').forEach(a => {
+        const active = a.dataset.nav === state.view;
+        a.classList.toggle('active', active);
+        if (active) a.setAttribute('aria-current', 'page');
+        else a.removeAttribute('aria-current');
+      });
+      const summary = $('summary', browse);
+      summary.classList.toggle('active', !!CATEGORY_NAMES[state.view]);
+      if (browse.contains(t)) summary.focus({ preventScroll: true });
+      browse.open = false;
       render(); window.scrollTo({ top: 0, behavior: 'smooth' });
       return;
     }

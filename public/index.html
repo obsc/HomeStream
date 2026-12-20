@@ -40,12 +40,19 @@
 <header class="topbar" id="topbar" hidden>
   <a class="brand" href="#" data-nav="home" aria-label="Home Stream home"><span class="brand-mark">▶</span><span class="brand-text">Home<b>Stream</b></span></a>
   <nav class="nav" aria-label="Categories">
-    <a href="#" data-nav="home" class="active">Home</a>
-    <a href="#" data-nav="movie">Movies</a>
-    <a href="#" data-nav="show">TV Shows</a>
-    <a href="#" data-nav="anime">Anime</a>
-    <a href="#" data-nav="mcu">MCU</a>
+    <a href="#" data-nav="home" class="active" aria-current="page">Home</a>
     <a href="#" data-nav="list">My List</a>
+    <details class="browse">
+      <summary>Browse</summary>
+      <div class="browse-panel">
+        <span>Library</span>
+        <a href="#" data-nav="movie">Movies</a>
+        <a href="#" data-nav="show">TV Shows</a>
+        <a href="#" data-nav="anime">Anime</a>
+        <span>Collections</span>
+        <a href="#" data-nav="mcu">Marvel Cinematic Universe</a>
+      </div>
+    </details>
   </nav>
   <label class="search"><svg class="search-icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M15.5 15.5 20 20" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg><input id="search" type="search" aria-label="Search titles and genres" autocomplete="off" enterkeyhint="search"></label>
   <div class="top-actions" id="top-actions"></div>

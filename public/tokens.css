@@ -129,8 +129,8 @@ button:enabled:active, .host-nav a:active { opacity: .78 }
   .topbar { display: grid; grid-template-columns: auto minmax(0,1fr) auto; gap: 0 12px }
   .topbar.has-actions .brand { display: flex }
   .topbar .brand-text { display: none }
-  .topbar .nav { grid-column: 1 / -1; grid-row: 2; justify-content: space-between; overflow-x: auto; scrollbar-width: none }
-  .topbar .nav a { flex-shrink: 0; padding: 0 4px }
+  .topbar .nav { grid-column: 1 / -1; grid-row: 2; justify-content: space-between }
+  .topbar .nav > a, .topbar .browse summary { flex-shrink: 0; padding: 0 4px }
   .topbar .search { width: 100%; min-width: 0; margin-left: auto }
   .hero.small { padding-top: calc(var(--safe-top) + 120px) }
   .hero-content { max-width: 90% }

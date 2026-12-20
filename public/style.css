@@ -59,12 +59,12 @@ a { color: inherit; text-decoration: none; }
 .brand-text b { color: var(--accent); font-weight: 800; }
 .nav { display: flex; gap: 6px; }
 /* 44px tall tap areas; the current tab is marked by a bar as well as by colour. */
-.nav a {
+.nav a, .browse summary {
   position: relative; display: inline-flex; align-items: center; min-height: 44px; padding: 0 6px; border-radius: 6px;
   color: #c9c9d4; font-weight: 600; font-size: 14px; white-space: nowrap; text-shadow: 0 1px 3px rgba(0,0,0,.6);
 }
-.nav a.active, .nav a:hover { color: var(--text); }
-.nav a.active::after { content: ""; position: absolute; left: 6px; right: 6px; bottom: 7px; height: 2px; border-radius: 1px; background: var(--accent); }
+.nav a.active, .nav a:hover, .browse summary:hover, .browse summary.active { color: var(--text); }
+.nav > a.active::after, .browse summary.active::after { content: ""; position: absolute; left: 6px; right: 6px; bottom: 7px; height: 2px; border-radius: 1px; background: var(--accent); }
 .search {
   /* A dark, blurred pill so the hint text stays readable over any hero picture (the old 8% white let it through). */
   margin-left: auto; display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 14px; min-width: 0;
@@ -80,6 +80,25 @@ a { color: inherit; text-decoration: none; }
 }
 .search input::placeholder { color: #c2c2ce; opacity: 1; }
 .search input::-webkit-search-cancel-button { cursor: pointer; }
+.browse { position: relative; }
+.browse summary { cursor: pointer; list-style: none; gap: 9px; }
+.browse summary::-webkit-details-marker { display: none; }
+.browse summary::before {
+  content: ""; order: 1; width: 6px; height: 6px; margin-top: -3px;
+  border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg);
+}
+.browse[open] summary::before { transform: rotate(225deg); margin-top: 3px; }
+.browse-panel {
+  position: absolute; top: 100%; left: -10px; width: 270px; max-width: calc(100vw - 2 * var(--pad));
+  max-height: 65vh; overflow: auto; padding: 8px; border: 1px solid var(--line); border-radius: 14px;
+  background: var(--bg-2); box-shadow: 0 12px 36px #0008;
+}
+.browse-panel span { display: block; padding: 10px 12px 4px; color: var(--muted); font-size: 12px; font-weight: 600; }
+.browse-panel span:not(:first-child) { border-top: 1px solid var(--line); margin-top: 6px; padding-top: 14px; }
+.nav .browse-panel a { display: flex; padding: 0 12px; white-space: normal; font-size: 14px; }
+.browse-panel a:hover, .browse-panel a:focus-visible, .browse-panel a.active { background: var(--bg-3); }
+.browse-panel a.active::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); margin-right: 8px; }
+@media (max-width: 960px) { .browse-panel { left: auto; right: 0; } }
 /* Tablets: the word mark makes room for the tabs, search and Sharing button (they overlapped at 800px). */
 @media (max-width: 900px) { .brand-text { display: none; } }
 @media (max-width: 640px) {
