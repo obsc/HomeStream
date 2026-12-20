@@ -164,6 +164,7 @@ a { color: inherit; text-decoration: none; }
 #damaged { margin: 0 var(--pad) 18px; padding: 12px 14px; border-radius: 8px; background: var(--bg-3); color: var(--text); font-size: 14px; overflow-wrap: anywhere; }
 .row { margin: 0 0 26px; }
 .row h2 { font-size: clamp(16px, 1.6vw, 21px); margin: 0 var(--pad) 8px; font-weight: 700; }
+.row > p { margin: 0 var(--pad); color: var(--muted); line-height: 1.5; }
 .row-head { display: flex; align-items: baseline; gap: 12px; margin: 0 var(--pad) 8px; }
 .row-head h2 { margin: 0; }
 .row-clear {
