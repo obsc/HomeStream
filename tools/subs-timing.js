@@ -21,6 +21,8 @@ const { englishOf } = require('./translate/run');
 const { held } = require('../lib/arriving');
 const ROOT = path.join(__dirname, '..'); const DATA = path.join(ROOT, 'data');
 const argv = process.argv.slice(2); const val = (n) => (argv.includes(n) ? argv[argv.indexOf(n) + 1] : '');
+const VIDEO = val('--video-id');
+const RECHECK = !!VIDEO && argv.includes('--recheck');
 const FIX = argv.includes('--fix'); const SAMPLE = Number(val('--sample')) || 0; const LANGS = (val('--lang') || 'ko,zh,en').split(','); const ONLY = val('--only').toLowerCase(); const EACH = argv.includes('--each');
 const read = (f, d) => { try { return JSON.parse(fs.readFileSync(f, 'utf8').replace(/^﻿/, '')); } catch { return d; } };
 const cfg = require('../lib/config').load();
@@ -37,6 +39,7 @@ function work() {
   const out = [];
   const { isUserFile } = require('../lib/dropped'); // Kong's own files stay as they are
   for (const f of Object.values(db.files)) {
+    if (VIDEO && f.id !== VIDEO) continue;
     if (ONLY && EACH && !ONLY.startsWith(f.path.slice(0, -path.extname(f.path).length).toLowerCase())) continue;
     if (held(f.path)) continue;
     if (!f.probe || !f.itemKey || !fs.existsSync(f.path)) continue;
@@ -47,9 +50,9 @@ function work() {
       const added = !ours && !!rec && rec.status === 'ok';
       if (!argv.includes('--all') && !EACH && (argv.includes('--translated') ? !ours : ours || !rec || rec.status !== 'ok')) continue;
       const st = fs.statSync(file); const was = state[file];
-      if (was && was.result !== 'error' && was.mtimeMs === st.mtimeMs && (was.result !== 'would move' && was.result !== 'would reject')) continue;
-      if (S.doneBefore(file, file)) continue;
-      out.push({ f, l, file, fix: FIX && !(EACH && l === 'en' && !ours && !added), keep: EACH && !added, copy: /Simplified copy/.test((rec && rec.method) || '') });
+      if (!RECHECK && was && was.result !== 'error' && was.mtimeMs === st.mtimeMs && (was.result !== 'would move' && was.result !== 'would reject')) continue;
+      if (!RECHECK && S.doneBefore(file, file)) continue;
+      out.push({ f, l, file, fix: FIX && !(EACH && l === 'en' && !ours && !added), keep: RECHECK || EACH && !added, copy: /Simplified copy/.test((rec && rec.method) || '') });
     }
   }
   out.sort((a, b) => a.file.localeCompare(b.file));
@@ -57,15 +60,32 @@ function work() {
   return { all: out.length, list: out.filter((_, i) => Math.floor((i * SAMPLE) / out.length) !== Math.floor(((i - 1) * SAMPLE) / out.length)) };
 }
 (async () => {
+  if (VIDEO && !db.files[VIDEO]) throw new Error('Video no longer indexed');
   const { all, list } = work(); const n = {}; const heights = [];
   console.log(`${new Date().toISOString()} ${all} added subtitles to check${SAMPLE ? `, a sample of ${list.length}` : ''}${FIX ? '' : ' (nothing is changed)'}`);
   for (const { f, l, file, copy, fix, keep } of list) {
     if (playing()) { console.log('  waiting: a game or a video is on'); while (playing()) await sleep(30e3); }
+    const before = fs.statSync(file);
     let r; let result;
     try {
       const loud = await S.loudnessOf(f.path, cfg.ffmpegPath); const own = l === 'en' ? null : englishOf(f, cfg);
       const ownCues = own && !/\.en\.srt$/i.test(own.file) ? own.cues : null;
-      r = S.fit(S.cuesOf(file), loud, ownCues);
+      const current = S.cuesOf(file);
+      r = S.fit(current, loud, ownCues);
+      // A previous pass may have pulled a translation away from the voices.
+      // Only reuse original times when the text still matches line for line.
+      if (RECHECK && fix) {
+        const original = under(path.join(DATA, 'subs-timing-backup'), file);
+        if (fs.existsSync(original)) {
+          const prior = S.cuesOf(original);
+          if (prior.length === current.length && prior.every((c, i) => c.text === current[i].text)) {
+            const score = S.score(prior, loud);
+            if (score >= 0.1 && score > S.score(r.cues, loud)) {
+              r = { cues: prior, was: S.score(current, loud), height: score, restored: true };
+            }
+          }
+        }
+      }
       let dual = null;
       if (!r.bad && own && own.cues && own.cues.length >= 20 && S.check(own.cues, loud).now >= 0.1) {
         const d = S.alignToRef(r.cues, own.cues, loud);
@@ -76,10 +96,17 @@ function work() {
           dual = { residualMs: d.residualMs, snapped: d.snapped, hitsBefore: d.hitsBefore, hitsAfter: d.hitsAfter };
         }
       }
-      result = r.bad && !copy ? (fix && !keep ? 'rejected' : 'would reject') : (r.moved || dual) ? (fix ? 'moved' : 'would move') : r.height < 0.1 ? 'cannot tell' : 'good';
+      result = r.bad && !copy ? (fix && !keep ? 'rejected' : 'would reject') : (r.moved || r.restored || dual) ? (fix ? 'moved' : 'would move') : r.height < 0.1 ? 'cannot tell' : 'good';
       r.dual = dual;
     } catch (e) { result = 'error'; r = { error: e.message }; }
-    if (result === 'moved') { const keep = under(path.join(DATA, 'subs-timing-backup'), file); if (!fs.existsSync(keep)) fs.copyFileSync(file, keep); fs.writeFileSync(`${file}.part`, z.toSrt(r.cues), 'utf8'); fs.renameSync(`${file}.part`, file); }
+    const after = fs.statSync(file);
+    if (after.mtimeMs !== before.mtimeMs || after.size !== before.size || after.ino !== before.ino) throw new Error('Subtitle changed while checking');
+    if (result === 'moved') {
+      const keep = under(path.join(DATA, 'subs-timing-backup'), file);
+      if (!fs.existsSync(keep)) fs.copyFileSync(file, keep);
+      else if (RECHECK && !fs.existsSync(keep + '.before-v2')) fs.copyFileSync(file, keep + '.before-v2');
+      fs.writeFileSync(`${file}.part`, z.toSrt(r.cues), 'utf8'); fs.renameSync(`${file}.part`, file);
+    }
     if (result === 'rejected') fs.renameSync(file, under(path.join(DATA, 'subs-rejected', new Date().toISOString().slice(0, 10)), file));
     n[result] = (n[result] || 0) + 1; if (r.height != null) heights.push(r.height);
     state[file] = { mtimeMs: fs.existsSync(file) ? fs.statSync(file).mtimeMs : 0, result, height: r.height, was: r.was, moves: r.moves && r.moves.length ? r.moves : undefined, dual: r.dual || undefined, error: r.error }; save();

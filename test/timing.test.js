@@ -2,6 +2,34 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const S = require('../tools/subs-speech');
+const { Timing } = require('../lib/timing');
+const path = require('node:path');
+const fs = require('node:fs');
+
+test('an old timing stamp rechecks both sources once, then resumes from disk', async t => {
+  const dataDir = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'hs-timing-'));
+  t.after(() => fs.rmSync(dataDir, { recursive: true, force: true }));
+  const f = { id: 'sample', path: path.join(dataDir, 'film.mp4'), itemKey: 'film', probe: { audio: [{}] } };
+  const lib = { db: { files: { sample: f } }, file: () => f };
+  const jobs = { subsPending: () => false, streamingRecently: () => false, backgroundBusy: () => false, subtitlesWaiting: () => false };
+  const worker = new Timing({ dataDir }, lib, jobs);
+  fs.mkdirSync(path.join(dataDir, 'subs', f.id), { recursive: true });
+  fs.writeFileSync(path.join(dataDir, 'subs', f.id, '2.vtt'), 'WEBVTT');
+  fs.writeFileSync(path.join(dataDir, 'film.ko.srt'), 'sample');
+  worker.state.videos.sample = (await worker.signature(f)).sig;
+  worker.gaming = worker.driveBusy = async () => false;
+  const calls = [];
+  worker.tool = async (name, args) => { calls.push([name, args]); return []; };
+  const hold = setTimeout(() => {}, 5000);
+  try { await worker.round(); } finally { clearTimeout(hold); }
+  assert.equal(calls.length, 2);
+  for (const [, args] of calls) assert.deepEqual(args.slice(0, 4), ['--fix', '--video-id', 'sample', '--recheck']);
+  const next = new Timing({ dataDir }, lib, jobs);
+  assert.equal((await next.list()).length, 0);
+  assert.equal(next.progress.done, 1);
+  fs.writeFileSync(path.join(dataDir, 'film.zh.srt'), 'sample');
+  assert.equal((await next.list()).length, 1);
+});
 const z = require('../tools/subs-zh');
 const loud = new Float32Array(12000), cues = [];
 let seed = 24;

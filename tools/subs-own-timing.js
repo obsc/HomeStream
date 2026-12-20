@@ -26,6 +26,8 @@ const { playing } = require('./translate/llm');
 const { held } = require('../lib/arriving');
 const ROOT = path.join(__dirname, '..'); const DATA = path.join(ROOT, 'data'); const CORRECTED = path.join(DATA, 'subs-corrected');
 const argv = process.argv.slice(2); const val = (n) => (argv.includes(n) ? argv[argv.indexOf(n) + 1] : '');
+const VIDEO = val('--video-id');
+const RECHECK = !!VIDEO && argv.includes('--recheck');
 const FIX = argv.includes('--fix'); const SHOW = val('--show').toLowerCase(); const LIMIT = Number(val('--limit')) || Infinity; const OFFLINE = argv.includes('--offline');
 const read = (f, d) => { try { return JSON.parse(fs.readFileSync(f, 'utf8').replace(/^﻿/, '')); } catch { return d; } };
 const put = (file, text) => { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(`${file}.part`, text, 'utf8'); fs.renameSync(`${file}.part`, file); };
@@ -96,7 +98,7 @@ function tracksOf(f) {
 /** Re-timed before: its corrected copy is newer than the track. */
 const corrected = (t) => { try { return fs.statSync(path.join(CORRECTED, `${crypto.createHash('sha1').update(fs.readFileSync(t.file)).digest('hex')}.vtt`)).mtimeMs > fs.statSync(t.file).mtimeMs; } catch { return false; } };
 async function one(f, item, offsets) {
-  const tracks = tracksOf(f).filter((t) => !S.doneBefore(`${f.id}/${t.name}`, t.file) && !corrected(t)).map((t) => ({ ...t, text: textOf(t.shown) })).map((t) => ({ ...t, cues: z.parseAny(t.text).cues.filter((c) => c.text && c.text.trim()) })).filter((t) => t.cues.length >= 50);
+  const tracks = tracksOf(f).filter((t) => RECHECK || !S.doneBefore(`${f.id}/${t.name}`, t.file) && !corrected(t)).map((t) => ({ ...t, text: textOf(t.shown) })).map((t) => ({ ...t, cues: z.parseAny(t.text).cues.filter((c) => c.text && c.text.trim()) })).filter((t) => t.cues.length >= 50);
   if (!tracks.length) return [];
   const loud = await S.loudnessOf(f.path, require('../lib/config').load().ffmpegPath);
   for (const t of tracks) t.fit = S.fit(t.cues, loud);
@@ -128,7 +130,7 @@ async function one(f, item, offsets) {
     const moved = moveText(t.text, curve); if (t.shown === t.cased) backup(t.cased);
     put(t.cased, moved); put(path.join(CORRECTED, `${crypto.createHash('sha1').update(fs.readFileSync(t.file)).digest('hex')}.vtt`), moved);
     if (t.lang === 'en') { offsets[`${f.id}/${t.name}`] = curve.map(([a, d]) => [Math.round(a), Math.round(d)]); put(OFFSETS, `${JSON.stringify(offsets)}\n`); }
-    if (t.lang !== 'en') continue;
+    if (t.lang !== 'en' || RECHECK) continue;
     // Files beside the video that were timed to this English.
     const base = f.path.slice(0, -path.extname(f.path).length); const starts = new Set(t.cues.map((c) => c.start));
     for (const l of ['zh', 'ko']) {
@@ -142,11 +144,12 @@ async function one(f, item, offsets) {
 }
 (async () => {
   const db = read(path.join(DATA, 'library.json'), { files: {}, items: {} }); const state = read(STATE, {}); const total = {};
-  const files = Object.values(db.files).filter((f) => f.probe && f.itemKey && (!SHOW || `${f.itemKey} ${f.path}`.toLowerCase().includes(SHOW)) && !held(f.path) && fs.existsSync(f.path)).sort((a, b) => a.path.localeCompare(b.path));
+  const files = Object.values(db.files).filter((f) => (!VIDEO || f.id === VIDEO) && f.probe && f.itemKey && (!SHOW || `${f.itemKey} ${f.path}`.toLowerCase().includes(SHOW)) && !held(f.path) && fs.existsSync(f.path)).sort((a, b) => a.path.localeCompare(b.path));
+  if (VIDEO && !files.length) throw new Error('Video unavailable for timing');
   let n = 0; console.log(`${new Date().toISOString()} ${files.length} videos${FIX ? '' : ' (nothing is changed)'}`);
   for (const f of files) {
     if (n >= LIMIT) break; const key = f.id; const sig = tracksOf(f).map((t) => `${t.name}:${fs.statSync(t.file).mtimeMs}`).join(' ');
-    if (!sig || (state[key] && state[key].sig === sig && state[key].fix >= FIX)) continue;
+    if (!sig || (!RECHECK && state[key] && state[key].sig === sig && state[key].fix >= FIX)) continue;
     if (playing()) { console.log('  waiting: a game or a video is on'); while (playing()) await sleep(30e3); }
     n++; let res; try { res = await one(f, db.items[f.itemKey] || {}, read(OFFSETS, {})); } catch (e) { console.log(`error        ${path.basename(f.path)}: ${e.message}`); total.error = (total.error || 0) + 1; continue; }
     state[key] = { name: path.basename(f.path), sig, fix: FIX, tracks: res }; put(STATE, JSON.stringify(state, null, 1));

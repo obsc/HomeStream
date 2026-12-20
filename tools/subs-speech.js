@@ -108,9 +108,13 @@ function align(cues, loud) {
   return { cues: out, moves };
 }
 /** loudness() of a video file, kept in data/speech so that it is read only once. */
+function speechCache(video, size) {
+  const key = require('crypto').createHash('sha1').update(`${video.toLowerCase()}|${size}`).digest('hex').slice(0, 20);
+  return require('path').join(__dirname, '..', 'data', 'speech', key + '.db');
+}
 async function loudnessOf(video, ffmpeg) {
-  const key = require('crypto').createHash('sha1').update(`${video.toLowerCase()}|${fs.statSync(video).size}`).digest('hex').slice(0, 20);
-  const dir = require('path').join(__dirname, '..', 'data', 'speech'); const file = `${dir}/${key}.db`;
+  const file = speechCache(video, fs.statSync(video).size);
+  const dir = require('path').dirname(file);
   if (fs.existsSync(file)) return Float32Array.from(fs.readFileSync(file), (v) => v / 2.5);
   const l = await loudness(ffmpeg, video, channelsOf(ffmpeg, video));
   fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(`${file}.part`, Uint8Array.from(l, (v) => Math.min(255, Math.round(v * 2.5)))); fs.renameSync(`${file}.part`, file);
@@ -264,7 +268,7 @@ function doneBefore(key, file) {
   }
   return fs.statSync(file).mtimeMs <= (listed.get(key.toLowerCase()) || 0);
 }
-module.exports = { loudness, loudnessOf, check, score, safeTiming, align, fit, alignToRef, cueStartHits, cuesOf, doneBefore };
+module.exports = { speechCache, loudness, loudnessOf, check, score, safeTiming, align, fit, alignToRef, cueStartHits, cuesOf, doneBefore };
 
 if (require.main === module) (async () => {
   const [video, ...subs] = process.argv.slice(2); const cfg = JSON.parse(fs.readFileSync(`${__dirname}/../config.json`, 'utf8').replace(/^﻿/, ''));
