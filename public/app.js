@@ -4,6 +4,7 @@
   const $$ = (s, el = document) => [...el.querySelectorAll(s)];
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const hash = (s) => [...String(s)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
+  document.documentElement.classList.add('js');
   const { scriptOfLang, scriptOfCues, langOrder, subLangs } = window.HSSubs; // public/subs-core.js (shared with the Watch Party room)
   const state = { lib: null, byKey: new Map(), view: 'home', query: '', heroIdx: 0, known: null, detailsKey: null };
 
@@ -99,8 +100,8 @@
     const poster = e.poster || it.poster;
     const art = poster ? `<img loading="${eager ? 'eager' : 'lazy'}" decoding="async" src="${esc(poster)}" alt="">` : fallbackArt(it);
     const name = e.label ? `${it.title}, ${e.label}` : it.title;
-    return `<button class="card" data-key="${esc(it.key)}"${e.season != null ? ` data-season="${e.season}"` : ''} aria-label="${esc(name)}">${art}<div class="flags">${flags.join('')}</div>`
-      + `${e.label ? `<span class="season-tag">${esc(e.label)}</span>` : ''}</button>`;
+    return `<div class="card poster" data-key="${esc(it.key)}"><button class="poster-face" data-key="${esc(it.key)}"${e.season != null ? ` data-season="${e.season}"` : ''} aria-label="${esc(name)}">${art}<div class="flags">${flags.join('')}</div>`
+      + `${e.label ? `<span class="season-tag">${esc(e.label)}</span>` : ''}</button></div>`;
   }
 
   // Icons as SVG instead of text glyphs (▶ ⓘ ↺ sit off-centre and change size from font to font).
@@ -248,6 +249,8 @@
     const list = state.query || state.view === 'list' ? [] : heroCandidates();
     const it = list.length ? list[state.heroIdx % list.length] : null;
     if (!it) { hero.innerHTML = ''; hero.classList.add('small'); return; }
+    const old = hero.querySelector('.hero-bg:not(.retired)');
+    const transition = old && it.backdrop && old.getAttribute('src') !== it.backdrop && !lessMotion.matches;
     hero.classList.toggle('small', !it.backdrop);
     hero.innerHTML = `${it.backdrop ? `<img class="hero-bg" fetchpriority="high" decoding="async" src="${esc(it.backdrop)}" alt="">` : ''}
       <div class="hero-content">
@@ -259,6 +262,37 @@
           <button class="btn btn-ghost" data-info="${esc(it.key)}">${ICON_INFO}More Info</button>${listButton(it.key)}
         </div>
       </div>`;
+    if (transition) {
+      const next = hero.querySelector('.hero-bg');
+      old.className = 'hero-bg retired';
+      hero.prepend(old);
+      next.classList.add('incoming');
+      hero.querySelector('.hero-content').classList.add('arrive');
+      const reveal = () => {
+        next.classList.remove('incoming');
+        old.classList.add('fade');
+        setTimeout(() => old.remove(), 800);
+      };
+      if (next.complete) requestAnimationFrame(reveal);
+      else next.onload = next.onerror = reveal;
+    }
+    if (list.length > 1) {
+      const strip = document.createElement('div');
+      strip.className = 'film-strip';
+      for (const [i, candidate] of list.entries()) {
+        const tab = document.createElement('button');
+        tab.setAttribute('aria-label', 'Show ' + candidate.title);
+        tab.setAttribute('aria-current', candidate === it);
+        tab.title = candidate.title;
+        tab.onclick = () => {
+          state.heroIdx = i;
+          renderHero();
+          hero.querySelector('[aria-current=true]')?.focus({ preventScroll: true });
+        };
+        strip.append(tab);
+      }
+      hero.append(strip);
+    }
   }
 
   function rowsForView() {
@@ -354,6 +388,11 @@
       for (const el of $$('.scroller[data-row]', rowsEl)) if (kept.get(el.dataset.row)) el.scrollLeft = kept.get(el.dataset.row);
       state.lastView = state.view;
       setupRows(rowsEl);
+    }
+    for (const img of rowsEl.querySelectorAll('.card img')) {
+      if (img.complete) continue;
+      img.classList.add('waiting');
+      img.onload = img.onerror = () => img.classList.remove('waiting');
     }
     renderStatus();
   }
@@ -1698,6 +1737,7 @@
     async function enter(id) {
       busy = true;
       profile = id;
+      const wait = setTimeout(() => { $('#library-wait').hidden = false; }, 140);
       status.textContent = 'Loading your library…';
       try {
         await loadLibrary();
@@ -1713,6 +1753,9 @@
         busy = false;
         status.textContent = e.message;
         retry.hidden = false;
+      } finally {
+        clearTimeout(wait);
+        $('#library-wait').hidden = true;
       }
     }
     async function change(action) {
@@ -1933,10 +1976,10 @@
     if (t.dataset.play) {
       primeVideo();
       const it = state.byKey.get(t.dataset.play);
-      if (it && it.resume) return quickResume(it);
-      return openDetails(t.dataset.play).then((ok) => { if (ok && $('#d-play')) $('#d-play').click(); });
+      if (it && it.resume && t.dataset.season == null) return quickResume(it);
+      return openDetails(t.dataset.play, t.dataset.season != null ? Number(t.dataset.season) : undefined).then((ok) => { if (ok && $('#d-play')) $('#d-play').click(); });
     }
-    if (t.dataset.info) return openDetails(t.dataset.info);
+    if (t.dataset.info) return openDetails(t.dataset.info, t.dataset.season != null ? Number(t.dataset.season) : undefined);
     if (t.dataset.key) {
       const it = state.byKey.get(t.dataset.key);
       if (t.dataset.resume && it && it.resume) { primeVideo(); return quickResume(it); }
@@ -2584,6 +2627,7 @@
   // rotate the hero every 12 seconds on the home screen (paused while tab is hidden)
   setInterval(() => {
     if (document.hidden || !state.lib || state.query || !$('#player').hidden || !$('#modal').hidden || window.scrollY > 300) return;
+    if (lessMotion.matches || state.view === 'list' || $('#hero').matches(':focus-within') || (matchMedia('(hover: hover)').matches && $('#hero').matches(':hover'))) return;
     state.heroIdx++; renderHero();
   }, 12000);
 
@@ -2630,6 +2674,16 @@
   const armPrefetch = (ev) => {
     const card = ev.target && ev.target.closest && ev.target.closest('.card[data-key]');
     if (!card || !card.dataset.key) return;
+    if (card.classList.contains('poster') && !card.querySelector('.poster-actions') &&
+        (ev.type === 'focusin' || ev.pointerType === 'mouse')) {
+      const key = card.dataset.key;
+      const title = state.byKey.get(key)?.title || '';
+      const season = card.querySelector('.poster-face').dataset.season;
+      const seasonAttr = season == null ? '' : ' data-season="' + Number(season) + '"';
+      card.insertAdjacentHTML('beforeend', '<div class="poster-actions"><strong>' + esc(title) +
+        '</strong><button class="btn btn-play" data-play="' + esc(key) + '"' + seasonAttr + '>Play</button>' +
+        '<button class="btn btn-ghost" data-info="' + esc(key) + '"' + seasonAttr + '>Details</button>' + listButton(key) + '</div>');
+    }
     clearTimeout(hoverTimer);
     hoverTimer = setTimeout(() => { prefetchItem(card.dataset.key).catch(() => {}); }, 100);
   };

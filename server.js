@@ -1165,6 +1165,7 @@ async function planResponse(fileId, q, ctx, ip) {
 /** The Watch Party's pages (public/party/): the room, an invite link's page, and the room's script, style and hls.js. */
 function serveParty(req, res, name, q = {}) {
   const FILES = {
+    'tokens.css': path.join('..', 'tokens.css'),
     'room.js': 'room.js', 'room.css': 'room.css', 'hls.min.js': path.join('..', 'vendor', 'hls.min.js'),
     'subs-core.js': path.join('..', 'subs-core.js'), 'subs.css': path.join('..', 'subs.css'),
     'emotes.js': path.join('..', 'emotes.js'), 'emotes.css': path.join('..', 'emotes.css'),
@@ -1180,6 +1181,7 @@ function serveParty(req, res, name, q = {}) {
   try {
     if (page === 'room.html') {
       const s = stampedHtml(full, [
+        ['/party/tokens.css', path.join(PUBLIC, 'tokens.css')],
         ['/party/room.css', path.join(PUBLIC, 'party', 'room.css')],
         ['/party/subs.css', path.join(PUBLIC, 'subs.css')],
         ['/party/emotes.css', path.join(PUBLIC, 'emotes.css')],

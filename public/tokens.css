@@ -1,5 +1,6 @@
 /* Hallmark | shape: app screen | genre: atmospheric | theme: Night screening | signature: coral ticket tabs on ink */
-/* Keep titles and faces legible over bright artwork. */
+/* Keep titles and faces legible over bright artwork. Mobile carousel spacing, artwork crop and hover pause reviewed. */
+/* Hallmark · waive 39b · profile tiles include a full portrait and name · large animal faces make the profile picker readable across the room */
 :root {
   --ink: #101116; --panel: #1b1d23; --paper: #fff8ed; --fog: #c2c2c6;
   --coral: #ff775c; --mint: #65e3bd; --sky: #86caff; --gold: #ffcd65; --rose: #ffa4c4;
@@ -63,11 +64,90 @@ h1, h2, h3 { font-family: var(--display-face); min-width: 0; text-wrap: balance;
   .host-nav .brand-text { display: none }
   .host-nav + main h1 { font-size: 30px }
 }
-button:active:not(:disabled), .host-nav a:active { opacity: .78 }
+button:enabled:active, .host-nav a:active { opacity: .78 }
 
 @media (max-width: 500px) {
   #picker { padding: 24px 16px }
   #pick-title { margin: 16px 0 24px }
   #pick-form fieldset:first-child { gap: 8px }
   #pick-form .track-prefs select { padding: 8px }
+}
+
+.topbar, #app { max-width: 1680px; margin-inline: auto }
+.topbar { gap: 20px; background: linear-gradient(var(--ink),var(--shade) 35%,var(--clear)) }
+.topbar.solid, .room .bar { background: var(--shade); backdrop-filter: blur(20px) }
+.room .brand { font-size: 18px }
+.room .bar, .room .side-head { border-color: var(--edge) }
+.room .chip, .top-btn { border-color: var(--edge); background: var(--panel); border-radius: 12px }
+.room .chip:hover, .top-btn:hover { border-color: var(--accent) }
+.hero:not(.small) { min-height: clamp(540px,74svh,850px); padding-bottom: clamp(104px,14vh,160px) }
+.hero::after { background: linear-gradient(to top,var(--ink),var(--clear) 46%),linear-gradient(90deg,var(--shade),var(--veil) 51%,var(--clear) 85%) }
+.hero-title { font-size: clamp(46px,6vw,90px); line-height: .98; letter-spacing: -.055em; text-wrap: balance }
+.hero-overview { line-height: 1.5; font-size: 17px; max-width: 48ch; color: var(--paper) }
+.hero-content { max-width: min(60%,700px) }
+.hero-actions { gap: 12px }
+.hero-actions .btn { border-radius: 12px; min-height: 48px }
+.hero-actions .btn-play, .poster-actions .btn-play { color: var(--ink); background: var(--accent) }
+.hero-actions .btn-play:hover, .poster-actions .btn-play:hover { background: var(--paper) }
+.hero-actions .btn-ghost { background: var(--shade); border: 1px solid var(--edge) }
+.hero-actions .btn-ghost:hover, .btn[data-list][aria-pressed=true] { border-color: var(--accent) }
+.js .hero-bg.incoming { opacity: 0 }
+.hero-bg.retired { transition: opacity .75s ease; pointer-events: none }
+.js .hero-bg.retired.fade { opacity: 0 }
+.hero-content.arrive { animation: arrive .45s ease-out }
+@keyframes arrive { from { opacity: 0; transform: translateY(8px) } }
+.film-strip { position: absolute; bottom: 14%; right: var(--pad); display: flex; gap: 4px; z-index: 2 }
+.film-strip button { display: grid; place-items: center; width: 32px; height: 44px; background: none; border: none; padding: 0 }
+.film-strip button::before { content: ""; width: 100%; height: 4px; border-radius: 3px; background: var(--fog) }
+.film-strip button[aria-current=true]::before, .film-strip button:hover::before { background: var(--accent) }
+.row h2 { font-weight: 700; letter-spacing: -.025em }
+.card.poster { color: var(--paper); background: var(--panel); border-radius: 12px; isolation: isolate }
+.poster-face { display: block; width: 100%; height: 100%; background: none; padding: 0; border: none; text-align: left }
+.poster-face:focus-visible { outline-offset: -4px }
+.js .poster-actions { position: absolute; inset: auto 0 0; padding: 36px 8px 8px; display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 4px; background: linear-gradient(var(--clear),var(--shade) 28%,var(--ink)); opacity: 0; transform: translateY(8px); pointer-events: none; transition: transform .2s, opacity .2s }
+.poster-actions strong, .poster-actions [data-list] { grid-column: 1 / -1 }
+.poster-actions strong { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; padding: 0 0 4px }
+.poster-actions .btn { padding: 0; min-height: 40px; font-size: 13px }
+.js .poster:focus-within .poster-actions { opacity: 1; transform: none; pointer-events: auto }
+@media (hover:hover) {
+  .js .poster:hover .poster-actions { opacity: 1; transform: none; pointer-events: auto }
+  .card.poster:hover { transform: translateY(-4px); box-shadow: 0 0 0 2px var(--accent) }
+}
+#rows .card img { transition: opacity .28s }
+#rows .card img.waiting { opacity: 0 }
+.card:has(.waiting)::after, #library-wait::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(105deg,var(--clear),var(--edge),var(--clear)); animation: shimmer 1.6s linear infinite }
+@keyframes shimmer { from { transform: translateX(-100%) } to { transform: translateX(100%) } }
+#library-wait { position: fixed; inset: 0; z-index: 50; background: var(--ink); padding: 12vh var(--pad); overflow: clip }
+#library-wait div { height: 42vh; background: var(--panel); margin-bottom: 32px; border-radius: 12px }
+#library-wait span { display: block; height: 32vh; background: repeating-linear-gradient(90deg,var(--panel) 0 calc(100% - 12px),var(--clear) 0 100%); background-size: var(--card-w) 100% }
+@media (max-width: 1140px) {
+  .top-actions .who, .top-btn .lbl { display: none }
+  .top-btn { width: 40px; padding: 0; justify-content: center }
+  .topbar { gap: 12px }
+}
+@media (max-width: 960px) {
+  .topbar { display: grid; grid-template-columns: auto minmax(0,1fr) auto; gap: 0 12px }
+  .topbar.has-actions .brand { display: flex }
+  .topbar .brand-text { display: none }
+  .topbar .nav { grid-column: 1 / -1; grid-row: 2; justify-content: space-between; overflow-x: auto; scrollbar-width: none }
+  .topbar .nav a { flex-shrink: 0; padding: 0 4px }
+  .topbar .search { width: 100%; min-width: 0; margin-left: auto }
+  .hero.small { padding-top: calc(var(--safe-top) + 120px) }
+  .hero-content { max-width: 90% }
+  .film-strip { bottom: 8%; right: auto; left: var(--pad) }
+}
+@media (max-width: 640px) {
+  .hero:not(.small) { min-height: 70svh; padding-top: calc(var(--safe-top) + 160px); padding-bottom: 104px }
+  .hero::after { background: linear-gradient(to top,var(--ink),var(--shade) 32%,var(--clear) 82%) }
+  .hero-content { max-width: 100%; width: 100% }
+  .hero-overview { font-size: 15px; -webkit-line-clamp: 2 }
+  .hero-actions { gap: 8px }
+  .hero-actions .btn { padding: 0 12px; font-size: 14px; min-height: 44px; gap: 4px }
+  .topbar .search { justify-content: flex-start; padding: 0 8px }
+  .topbar .search input { flex: 1; min-width: 0 }
+  .topbar .search:focus-within, .topbar .search.has-q { width: auto }
+  .top-actions { gap: 4px }
+  .film-strip { bottom: 32px }
+  .hero-bg { object-position: 65% 20% }
+  .hero:not(.small) + .rows { margin-top: 0 }
 }
