@@ -15,9 +15,18 @@
 <h1>Control Center</h1>
 <p id="status" role="status">Connecting…</p>
 <div id="metrics"></div>
+<section class="work">
+<h2>Background work</h2>
+<div class="lanes">
+<div><h3>Subtitle timing</h3><div id="timing"></div></div>
+<div><h3>Local translation</h3><div id="translation"></div></div>
+<div><h3>Media preparation</h3><div id="jobs"></div></div>
+</div>
+<details><summary id="queueTitle">Pending work</summary><div id="pending"></div></details>
+</section>
 <div class="grid">
 <section><h2>Playback</h2><div id="viewers"></div><p>Media requests in the last minute and open streams. Signing out disconnects that remote device.</p></section>
-<section><h2>Preparation</h2><div id="jobs"></div><p>Pause stops background media prep and requeues unfinished work. Playback and clip exports continue.</p><button id="pause">Pause preparation</button></section>
+<section><h2>Other tasks</h2><div id="other"></div><p>Pause stops background media prep and requeues unfinished work. Playback and clip exports continue.</p><button id="pause">Pause preparation</button></section>
 <section><h2>Storage</h2><div id="storage"></div><p>Cleanup removes idle prepared copies older than a day. Originals and Game Clips stay intact.</p><button data-action="cache">Clear idle cache</button></section>
 <section><h2>Temporary links</h2><div id="links"></div><p><a href="/clips">Open Game Clips Studio →</a></p></section>
 <section><h2>Outside sharing</h2><div id="sharing"></div></section>

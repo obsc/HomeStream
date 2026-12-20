@@ -1264,7 +1264,7 @@ async function handle(req, res, ctx = HOME) { // eslint-disable-line complexity
   const [a, b, c] = parts;
   if (a === 'control') {
     if (ctx.remote || guest || !Remote.homePage(req) || !onServerPC(req)) return send(res, 404, 'Not found');
-    return control.handle(req, res, url.pathname, { jobs, clips, remote, lib, cfg, party }, { send, readBody });
+    return control.handle(req, res, url.pathname, { jobs, clips, remote, lib, cfg, party, timing, subfetch }, { send, readBody });
   }
   if (a === 'clips') {
     if (ctx.remote || guest || !Remote.homePage(req)) return send(res, 404, 'Not found');
