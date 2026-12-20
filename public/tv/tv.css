@@ -11,6 +11,22 @@ svg { width: 1em; height: 1em; fill: currentColor; }
 .screen { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; display: none; overflow: hidden; }
 .screen.active { display: block; }
 
+.tv-pick { width: 100%; height: 100%; display: flex; flex-direction: column; justify-content: center; align-items: center; background: radial-gradient(ellipse at 50% 30%,#201c30,#0b0b0d 75%); }
+.tv-pick .brand { margin-right: 0; }
+.tv-pick h1 { margin: 34px 0; font-size: 66px; }
+.tv-pick .nav-row { display: flex; justify-content: center; margin: 18px auto; }
+.tv-person { width: 300px; font-size: 32px; font-weight: 600; text-align: center; word-break: break-word; color: #bbbaca; }
+.tv-person b { display: block; margin: 0 auto 22px; width: 188px; height: 188px; border-radius: 42px; background: linear-gradient(145deg,#8167d5,#403377); color: white; font-size: 94px; line-height: 188px; }
+.tv-person:nth-child(2) b { background: linear-gradient(145deg,#277e93,#153950); }
+.tv-person:nth-child(3) b { background: linear-gradient(145deg,#ce6747,#7c223d); }
+.tv-person:nth-child(4) b { background: linear-gradient(145deg,#489f8b,#194e49); }
+.tv-pick .tv-add b { background: #24232f; font-weight: 400; }
+.tv-person.focused { color: white; }
+.tv-person.focused b { box-shadow: 0 0 0 7px white; transform: scale(1.06); }
+.tv-pick input { width: 620px; padding: 18px; border-radius: 14px; font-size: 36px; color: white; background: #24232f; border: 4px solid #74747f; }
+.tv-pick input.focused { border-color: white; }
+#profile-status { font-size: 26px; color: #d2d0df; margin-top: 16px; }
+
 /* ------------------------------------------------------------ home */
 .billboard { position: absolute; left: 0; top: 0; width: 1920px; height: 700px; }
 .bb-img { position: absolute; right: 0; top: 0; width: 1400px; height: 788px; background-size: cover; background-position: center top; opacity: 0; transition: opacity .45s; }

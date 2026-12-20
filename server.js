@@ -32,6 +32,8 @@ const cfg = config.load();
 const clips = new Clips(cfg);
 const control = new (require('./lib/control').Control)();
 const countMedia = chunk => { control.bytes += chunk.length; };
+const profiles = new (require('./lib/profiles').Profiles)(cfg.dataDir);
+const watchKey = ctx => ctx.profile ? 'profile:' + ctx.profile : ctx.remote && ctx.role !== 'owner' ? ctx.user : null;
 ff.init(cfg); tmdb.init(cfg);
 const PUBLIC = path.join(__dirname, 'public');
 const IMAGES = cfg.imagesDir || path.join(cfg.dataDir, 'images');
@@ -470,7 +472,7 @@ function buildStaticRows(items) {
 }
 
 // Watch progress: your own when at home or signed in as yourself; a guest's own otherwise.
-const progressFor = (ctx) => (ctx.remote && ctx.role !== 'owner' ? (id) => remote.progressOf(ctx.user, id) : progressOf);
+const progressFor = (ctx) => (watchKey(ctx) ? (id) => remote.progressOf(watchKey(ctx), id) : progressOf);
 
 // Cached library view: static item summaries and category/MCU rows rebuild only when lib.version changes;
 // per-user items+rows JSON rebuilds only when that user's watch progress changes; full response + ETag + compressed
@@ -524,14 +526,14 @@ function libraryBase() {
 
 function libraryItemsRows(ctx) {
   const base = libraryBase();
-  const isGuest = !!(ctx.remote && ctx.role !== 'owner');
-  const scope = isGuest ? `u:${ctx.user}` : 'owner';
-  const pVer = isGuest ? remote.progressVersionOf(ctx.user) : lib.progressVersion;
+  const isGuest = !!watchKey(ctx);
+  const scope = isGuest ? `u:${watchKey(ctx)}` : 'owner';
+  const pVer = isGuest ? remote.progressVersionOf(watchKey(ctx)) : lib.progressVersion;
   const sig = `${base.v}:${pVer}`;
   const cached = libIrCache.get(scope);
   if (cached && cached.sig === sig) return cached;
   const P = progressFor(ctx);
-  const activeKeys = isGuest ? remote.progressItemKeys(ctx.user) : lib.progressItemKeys();
+  const activeKeys = isGuest ? remote.progressItemKeys(watchKey(ctx)) : lib.progressItemKeys();
   const items = new Array(base.entries.length);
   const cont = [];
   for (let i = 0; i < base.entries.length; i++) {
@@ -557,6 +559,8 @@ function serveLibrary(req, res, ctx = HOME) {
   const ir = libraryItemsRows(ctx);
   const status = ctx.remote ? { tmdb: true } : { ...lib.status, jobs: jobs.overview({ brief: true }), tmdb: tmdb.enabled() };
   const me = ctx.remote ? { remote: true, user: ctx.user, role: ctx.role } : { home: true, sharing: remote.brief(), clips: onServerPC(req) };
+  me.profiles = profiles.list(ctx);
+  me.profile = ctx.profile || '';
   const tail = `,"status":${JSON.stringify(status)},"me":${JSON.stringify(me)}`;
   const rKey = ctx.remote ? `r:${ctx.user}:${ctx.role}` : me.clips ? 'host-pc' : 'home';
   let entry = libRespCache.get(rKey);
@@ -626,9 +630,9 @@ const itemRespCache = new Map();
 function serveItem(req, res, key, ctx = HOME) {
   const item = lib.item(key);
   if (!item) return send(res, 404, { error: 'not found' });
-  const isGuest = !!(ctx.remote && ctx.role !== 'owner');
-  const scope = isGuest ? `u:${ctx.user}` : 'owner';
-  const pVer = isGuest ? remote.progressVersionOf(ctx.user) : lib.progressVersion;
+  const isGuest = !!watchKey(ctx);
+  const scope = isGuest ? `u:${watchKey(ctx)}` : 'owner';
+  const pVer = isGuest ? remote.progressVersionOf(watchKey(ctx)) : lib.progressVersion;
   const files = lib.filesFor(key);
   const busyPrep = jobs.running.size > 0 && files.some((f) => jobs.running.has(f.id));
   const cKey = `${scope}:${key}`;
@@ -1289,6 +1293,26 @@ async function handle(req, res, ctx = HOME) { // eslint-disable-line complexity
   if (a === 'api') {
     // Sharing outside the home: its settings and accounts, from the home network only (lib/remote.js checks more).
     if (b === 'admin' && c === 'sharing') return ctx.remote ? send(res, 404, { error: 'unknown api' }) : remote.admin(req, res, parts.slice(3), { readBody, send });
+    if (['library', 'item', 'progress'].includes(b) && q.profile) {
+      const selected = profiles.resolve(ctx, q.profile);
+      if (!selected && b !== 'library') return send(res, 409, { error: 'Profile unavailable. Reload HomeStream.' });
+      if (selected) ctx = selected;
+    }
+    if (b === 'profiles') {
+      const tvClient = ctx.tv || (!ctx.remote && res.hasHeader('Access-Control-Allow-Origin') &&
+        lanPostAllowed(req) && !/^https?:/i.test(req.headers.origin || ''));
+      if (ctx.guest || ctx.open || (!ctx.remote && !Remote.homePage(req) && !tvClient))
+        return send(res, 403, { error: 'Not allowed' });
+      if (req.method === 'GET') return send(res, 200, { profiles: profiles.list(ctx), remote: ctx.remote });
+      const type = req.headers['content-type'] || '';
+      if (req.method !== 'POST' || !(/^application\/json\b/i.test(type) || (ctx.tv && /^text\/plain\b/i.test(type))))
+        return send(res, 403, { error: 'Not allowed' });
+      const body = await readBody(req).catch(() => null);
+      if (!body || (ctx.remote && !remote.sessions[ctx.sid])) return send(res, 400, { error: 'Invalid request' });
+      if (tvClient && body.action !== 'add') return send(res, 403, { error: 'Not allowed' });
+      const result = profiles.change(ctx, body, remote);
+      return send(res, result.error ? 400 : 200, result);
+    }
     if (b === 'library') return serveLibrary(req, res, ctx);
     if (b === 'status') return send(res, 200, ctx.remote ? { tmdb: true } : { ...lib.status, tmdb: tmdb.enabled(), jobs: jobs.overview({ brief: flag(q.brief) }), files: Object.keys(lib.db.files).length, items: Object.keys(lib.db.items).length });
     if (b === 'item' && c && req.method === 'GET') return serveItem(req, res, c, ctx);
@@ -1310,15 +1334,16 @@ async function handle(req, res, ctx = HOME) { // eslint-disable-line complexity
     if (b === 'progress' && req.method === 'POST') {
       if (!ctx.remote && !lanPostAllowed(req)) return send(res, 403, { error: 'Not allowed' });
       const body = await readBody(req);
-      const isGuestUser = ctx.remote && ctx.role !== 'owner';
+      if (!profiles.resolve(ctx, q.profile)) return send(res, 409, { error: 'Profile removed' });
+      const isGuestUser = !!watchKey(ctx);
       if (body.clear) {
         const keys = Array.isArray(body.itemKeys) ? body.itemKeys.map(String) : body.itemKey ? [String(body.itemKey)] : null;
-        if (isGuestUser) remote.clearProgress(ctx.user, keys);
+        if (isGuestUser) remote.clearProgress(watchKey(ctx), keys);
         else lib.clearProgress(keys);
         if (!isGuestUser) pushLibrary();
         return send(res, 200, { ok: true });
       }
-      if (isGuestUser) remote.setProgress(ctx.user, String(body.fileId), Number(body.position) || 0, Number(body.duration) || 0);
+      if (isGuestUser) remote.setProgress(watchKey(ctx), String(body.fileId), Number(body.position) || 0, Number(body.duration) || 0);
       else lib.setProgress(String(body.fileId), Number(body.position) || 0, Number(body.duration) || 0);
       if (body.final) pushLibrary();
       return send(res, 200, { ok: true });
@@ -1688,7 +1713,7 @@ async function main() {
   timing = new Timing(cfg, lib, jobs); // every subtitle compared with the voices, in the background
   replacer.recover();
   remote = new Remote(cfg, {
-    handle, lib, encoder: () => ff.getEncoder(),
+    handle, lib, profiles, encoder: () => ff.getEncoder(),
     hasPartyMediaKey: (k) => !!(party && party.byMediaKey(k)),
     onDropSession: (sid, liveSid) => {
       control.drop(sid);

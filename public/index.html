@@ -14,11 +14,27 @@
 <link rel="stylesheet" href="/style.css">
 <link rel="stylesheet" href="/subs.css">
 <link rel="stylesheet" href="/emotes.css">
-<script>window.__libP=fetch('/api/library',{credentials:'same-origin'});window.__partyP=fetch('/api/party/info',{credentials:'same-origin',cache:'no-store'});</script>
 <title>Home Stream</title>
 </head>
 <body>
-<header class="topbar" id="topbar">
+<section id="picker" aria-labelledby="pick-title">
+  <div class="pick-box">
+    <div class="pick-logo">HOME<b>STREAM</b></div>
+    <h1 id="pick-title">Who’s watching?</h1>
+    <div id="pick-grid"></div>
+    <form id="pick-form" hidden>
+      <input required maxlength="24" placeholder="Profile name" aria-label="Profile name" autocomplete="off">
+      <button class="btn btn-play" id="pick-save">Create profile</button>
+      <button type="button" class="btn btn-ghost" id="pick-cancel">Cancel</button>
+      <button type="button" class="btn btn-ghost" id="pick-remove" hidden>Remove profile</button>
+    </form>
+    <p id="pick-status" role="status">Loading profiles…</p>
+    <button class="btn btn-ghost" id="pick-manage" hidden>Manage profiles</button>
+    <button class="btn btn-ghost" id="pick-retry" hidden>Retry</button>
+    <form method="post" action="/logout" id="pick-logout" hidden><button class="btn btn-ghost">Sign out</button></form>
+  </div>
+</section>
+<header class="topbar" id="topbar" hidden>
   <a class="brand" href="#" data-nav="home" aria-label="Home Stream home"><span class="brand-mark">▶</span><span class="brand-text">HOME<b>STREAM</b></span></a>
   <nav class="nav" aria-label="Categories">
     <a href="#" data-nav="home" class="active">Home</a>
@@ -31,7 +47,7 @@
   <div class="top-actions" id="top-actions"></div>
 </header>
 
-<main id="app">
+<main id="app" hidden>
   <h1 class="sr-only">Home Stream</h1>
   <section class="hero" id="hero"></section>
   <div id="rows" class="rows"></div>

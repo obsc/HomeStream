@@ -28,8 +28,12 @@ const store = {
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* full */ } },
 };
 
-function api(path) {
-  return fetch(SERVER + path, { cache: 'no-store' }).then((r) => r.json().catch(() => ({})).then((b) => {
+let profile = '';
+function scoped(path) {
+  return profile && /^\/api\/(library|item|progress)\b/.test(path) ? path + '?profile=' + encodeURIComponent(profile) : path;
+}
+function api(path, options) {
+  return fetch(SERVER + scoped(path), Object.assign({ cache: 'no-store' }, options)).then((r) => r.json().catch(() => ({})).then((b) => {
     // Outside the home: the sign-in ended (password changed or account removed). Back to the sign-in screen.
     if (r.status === 401 && b.login && window.HS_SIGN_IN_AGAIN) window.HS_SIGN_IN_AGAIN();
     if (!r.ok) throw new Error(b.error || `${r.status} ${r.statusText}`);
@@ -38,7 +42,7 @@ function api(path) {
 }
 // text/plain keeps these simple requests (no pre-flight); the server reads the JSON body either way.
 function post(path, data) {
-  return fetch(SERVER + path, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify(data) }).catch(() => {});
+  return fetch(SERVER + scoped(path), { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify(data) }).catch(() => {});
 }
 function clog(event, extra) {
   post('/api/clientlog', Object.assign({ event, app: 'tv', fileId: P.fileId || null }, extra || {}));
@@ -224,6 +228,10 @@ function learnAddresses(me) {
 function loadLibrary() {
   return Promise.all([api('/api/library'), api('/api/party/info').catch(() => ({}))]).then((res) => {
     const lib = res[0]; const pr = res[1];
+    if (profile && (!lib.me || profile !== lib.me.profile)) {
+      location.reload();
+      throw new Error('Profile no longer available.');
+    }
     learnAddresses(lib.me);
     PT.info = (pr && pr.party) || null;
     state.lib = lib; state.byKey = {};
@@ -287,9 +295,16 @@ function gridHtml(title, items) {
   return html;
 }
 
+function preferenceSuffix() {
+  const me = state.lib && state.lib.me;
+  const id = profile || (me && me.remote && me.role !== 'owner' ? me.user : '');
+  return id ? '.' + id : '';
+}
 function renderHome() {
   const lib = state.lib; if (!lib) return;
   const root = $('#screen-home');
+  const people = (lib.me && lib.me.profiles) || [];
+  const active = people.find(p => p.id === profile);
   const tabs = `<div class="tab tab-search fx" data-search="1">${ICON.search}<span>Search</span></div>` +
     TABS.map(([k, label]) => `<div class="tab fx${state.tab === k ? ' current' : ''}" data-tab="${k}">${label}</div>`).join('');
   let body = '';
@@ -311,10 +326,14 @@ function renderHome() {
   root.innerHTML = `
     <div class="billboard"><div class="bb-img"></div><div class="bb-shade"></div>
       <div class="bb-info"><div class="bb-logo"></div><div class="bb-meta"></div><div class="bb-overview"></div></div></div>
-    <div class="topbar"><div class="brand">HOME<b>STREAM</b></div><div class="tabs nav-row">${tabs}</div></div>
+    <div class="topbar"><div class="brand">HOME<b>STREAM</b></div><div class="tabs nav-row">${tabs}${active ? '<div class="tab fx" data-people>' + esc(active.name.slice(0, 10)) + '</div>' : ''}</div></div>
     <div class="vview home-rows"><div class="vinner" data-anchor="0">${body}</div></div>`;
   for (const t of $$('.tab', root)) {
     t._onFocus = () => setBillboard(null);
+    if (t.hasAttribute('data-people')) {
+      t._enter = () => location.reload();
+      continue;
+    }
     t._enter = t.hasAttribute('data-search') ? openSearch
       : () => { state.tab = t.getAttribute('data-tab'); renderHome(); focusFirstContent(); };
   }
@@ -1140,7 +1159,7 @@ function shortLang(t) {
 const subsKey = () => (P.item && P.item.key) || P.fileId;
 function pickSubs(list) {
   const infos = list.map((t, i) => Object.assign({ i }, subInfo(t)));
-  const saved = (store.get('hs.tv.subs', {})[subsKey()] || {}).pick;
+  const saved = (store.get('hs.tv.subs' + preferenceSuffix(), {})[subsKey()] || {}).pick;
   if (saved === 'off') return -1;
   const best = (match, script, label, forced) => {
     const score = (x) => (x.forced === !!forced ? 16 : 0) + (x.sdh ? 0 : 2) + (script && x.script === script ? 4 : 0) + (label && x.label === label ? 1 : 0);
@@ -1154,12 +1173,12 @@ function pickSubs(list) {
   return x ? x.i : -1;
 }
 function rememberSubs(i) {
-  const all = store.get('hs.tv.subs', {});
+  const all = store.get('hs.tv.subs' + preferenceSuffix(), {});
   const t = P.subs[i];
   all[subsKey()] = { pick: t ? (({ base, script, label, forced }) => ({ base, script, label, forced }))(subInfo(t)) : 'off', at: Date.now() };
   const keys = Object.keys(all);
   if (keys.length > 300) keys.sort((a, b) => all[a].at - all[b].at).slice(0, keys.length - 300).forEach((k) => delete all[k]);
-  store.set('hs.tv.subs', all);
+  store.set('hs.tv.subs' + preferenceSuffix(), all);
 }
 // Kong (Dec 14 2026): two languages at once, "English on top"; two other languages A-Z (Chinese above Korean). The
 // Subtitles panel ticks up to two languages ("for future scalability", not a list of every pair); two become one
@@ -1199,7 +1218,7 @@ function loadSubtitles(tracks) {
   P.cues = []; P.cueAt = 0; P.cueShown = null;
   P.subIdx = pickSubs(P.subs);
   // two languages picked for this show before
-  const saved = (store.get('hs.tv.subs', {})[subsKey()] || {}).pick;
+  const saved = (store.get('hs.tv.subs' + preferenceSuffix(), {})[subsKey()] || {}).pick;
   if (saved && saved.base && saved.base.indexOf('+') > 0) {
     const want = saved.base.split('+'); const langs = subLangs();
     if (want.every((b) => langs.some((l) => l.base === b))) showLangs(want);
@@ -1361,7 +1380,7 @@ function setSubText(bottom, top, dual) {
 // The server picks the start track (the title's original language). In an original file AVPlay switches tracks
 // itself; a converted stream holds one track, so switching asks for a new stream. A pick is remembered per title.
 function savedAudio(list) {
-  const saved = (store.get('hs.tv.audio', {})[(P.item && P.item.key) || ''] || {}).pick;
+  const saved = (store.get('hs.tv.audio' + preferenceSuffix(), {})[(P.item && P.item.key) || ''] || {}).pick;
   if (!saved || !list || list.length < 2) return null;
   const same = list.filter((a) => (saved.lang ? a.lang === saved.lang : a.name === saved.name) && !!a.extra === !!saved.extra);
   const hit = same.filter((a) => a.detail === saved.detail)[0] || same[0];
@@ -1369,11 +1388,11 @@ function savedAudio(list) {
 }
 function rememberAudio(i) {
   const a = P.plan.audio.tracks[i]; if (!a || !P.item) return;
-  const all = store.get('hs.tv.audio', {});
+  const all = store.get('hs.tv.audio' + preferenceSuffix(), {});
   all[P.item.key] = { pick: { lang: a.lang || null, name: a.name, detail: a.detail, extra: !!a.extra }, at: Date.now() };
   const keys = Object.keys(all);
   if (keys.length > 300) keys.sort((x, y) => all[x].at - all[y].at).slice(0, keys.length - 300).forEach((k) => delete all[k]);
-  store.set('hs.tv.audio', all);
+  store.set('hs.tv.audio' + preferenceSuffix(), all);
 }
 function avTrackFor(i) {
   const list = ENGINE.audioTracks();
@@ -1758,6 +1777,16 @@ function imeKey(k) {
 // ------------------------------------------------------------------ keys
 function onKey(ev) {
   let k = ev.keyCode;
+  const input = $('#screen-home input');
+  if (input && document.activeElement === input) {
+    if (k === 65376 || k === 65385 || k === K.BACK || k === K.ENTER || k === K.ESC || k === K.DOWN) {
+      ev.preventDefault(); ev.stopPropagation(); input.blur();
+    }
+    return;
+  }
+  if (input && (k === K.BACK || k === K.ESC)) {
+    ev.preventDefault(); $('#cancel-person')._enter(); return;
+  }
   if (SEARCH.ime) { if (imeKey(k)) { ev.preventDefault(); ev.stopPropagation(); } return; }
   if (!P.open && state.screen === 'search' && searchTypeKey(ev)) { ev.preventDefault(); ev.stopPropagation(); return; }
   if (k === K.ESC || k === K.BACKSPACE) k = K.BACK;
@@ -1918,12 +1947,12 @@ function withTimeout(p, ms) {
 }
 const LOADING_HTML = (note) => `<div class="loading"><div class="brand">HOME<b>STREAM</b></div><i class="spin"></i>
   <b>Loading your library…</b>${note ? `<span>${esc(note)}</span>` : ''}</div>`;
-function loadLibraryRetrying(n) {
-  return withTimeout(loadLibrary(), 20000).catch((e) => {
+function loadLibraryRetrying(n, picking) {
+  return withTimeout(picking ? api('/api/profiles') : loadLibrary(), 20000).catch((e) => {
     if (n >= 5) throw e;
     const home = $('#screen-home');
     if (home) home.innerHTML = LOADING_HTML('Waiting for Home Stream on your PC');
-    return new Promise((r) => setTimeout(r, 5000)).then(() => loadLibraryRetrying(n + 1));
+    return new Promise((r) => setTimeout(r, 5000)).then(() => loadLibraryRetrying(n + 1, picking));
   });
 }
 window.addEventListener('error', (e) => {
@@ -1960,21 +1989,70 @@ function connectLibEvents() {
     };
   } catch (e) { /* no live updates */ }
 }
+function pickProfiles(data) {
+  const root = $('#screen-home');
+  const people = data.profiles.slice();
+  if (people.length < 8) people.push(null);
+  const rows = [];
+  for (let i = 0; i < people.length; i += 4) {
+    const cards = people.slice(i, i + 4).map(p =>
+      '<div class="fx tv-person' + (p ? '' : ' tv-add') + '"><b>' +
+      (p ? esc(Array.from(p.name)[0].toUpperCase()) : '+') + '</b>' +
+      esc(p ? p.name : 'Add profile') + '</div>').join('');
+    rows.push('<div class="nav-row">' + cards + '</div>');
+  }
+  root.innerHTML = '<div class="tv-pick"><div class="brand">HOME<b>STREAM</b></div>' +
+    '<h1>Who’s watching?</h1>' + rows.join('') + '</div>';
+  $$('.tv-person', root).forEach((card, i) => {
+    card._enter = () => people[i] ? enterProfile(people[i].id) : newProfile(data);
+  });
+  focusFirst(root);
+}
+function newProfile(data) {
+  const root = $('#screen-home');
+  root.innerHTML = '<div class="tv-pick"><h1>Add profile</h1>' +
+    '<div class="nav-row"><input class="fx" maxlength="24" placeholder="Profile name" aria-label="Profile name"></div>' +
+    '<div class="nav-row"><div class="tab fx" id="create-person">Create profile</div><div class="tab fx" id="cancel-person">Cancel</div></div>' +
+    '<p id="profile-status">Enter a name for a fresh watch history.</p></div>';
+  const input = $('input', root), create = $('#create-person');
+  let saving = false;
+  input._enter = () => input.focus();
+  input.onblur = () => setFocus(create);
+  $('#cancel-person')._enter = () => { if (!saving) pickProfiles(data); };
+  create._enter = () => {
+    if (saving) return;
+    const name = input.value.trim();
+    if (!name) { setFocus(input); input.focus(); return; }
+    saving = true;
+    $('#profile-status').textContent = 'Creating profile…';
+    api('/api/profiles', { method: 'POST', headers: { 'Content-Type': /\/t\//.test(SERVER) ? 'text/plain' : 'application/json' },
+      body: JSON.stringify({ action: 'add', name }) }).then(result => enterProfile(result.id)).catch(e => {
+      saving = false;
+      $('#profile-status').textContent = e.message;
+    });
+  };
+  setFocus(input);
+  input.focus();
+}
+function enterProfile(id) {
+  profile = id;
+  focused = null;
+  $('#screen-home').innerHTML = LOADING_HTML('');
+  loadLibraryRetrying(0).then(() => {
+    renderHome();
+    clog('home-shown', { items: state.lib.items.length, ua: navigator.userAgent.slice(0, 160) });
+    connectLibEvents();
+  }).catch(showFatal);
+}
 function start() {
   window.HS_TV_LOADED = true;
   document.body.classList.add(HAS_AVPLAY ? 'tizen' : 'desktop');
   registerKeys();
   shell();
   document.addEventListener('keydown', onKey, true);
-  // Shown until the library arrives, so a slow or restarting PC never leaves a blank screen.
   clog('tv-start', { boot: window.HS_BOOT || 1, ms: window.performance ? Math.round(performance.now()) : null });
   $('#screen-home').innerHTML = LOADING_HTML('');
-  loadLibraryRetrying(0).then(() => {
-    renderHome();
-    clog('home-shown', { items: state.lib.items.length, ua: navigator.userAgent.slice(0, 160) });
-    // live library updates (a download finished): refreshed next time Home shows, or now if Home is idle
-    connectLibEvents();
-  }).catch(showFatal);
+  loadLibraryRetrying(0, true).then(pickProfiles).catch(showFatal);
 }
 start();
 

@@ -461,6 +461,32 @@ select option { background: var(--bg-2); color: var(--text); }
 
 /* ---------- sharing outside the home (top bar button and the Sharing screen) ---------- */
 .top-actions { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
+.top-actions .profile-btn { display: inline-grid; place-items: center; width: 35px; height: 35px; padding: 0; border-radius: 50%; background: #383050; color: #e6dbff; }
+#picker {
+  display: grid; place-items: center; min-height: 100vh; min-height: 100svh; padding: 48px 20px;
+  background: radial-gradient(ellipse at 50% 30%, #201c30, transparent 66%), var(--bg);
+}
+.pick-box { text-align: center; width: 100%; max-width: 860px; }
+.pick-logo { font-weight: 850; letter-spacing: .13em; font-size: 17px; }
+.pick-logo b { color: var(--accent); }
+#pick-title { font-size: clamp(32px,5vw,56px); letter-spacing: -.045em; margin: 25px 0 40px; }
+#pick-grid { display: flex; justify-content: center; flex-wrap: wrap; gap: 28px 20px; }
+.pick-tile { width: clamp(116px,17vw,172px); border: 0; background: none; font-size: 18px; font-weight: 600; overflow-wrap: anywhere; }
+.pick-tile span {
+  display: grid; place-items: center; width: 85%; aspect-ratio: 1; margin: 4px auto 16px; border-radius: 23%;
+  background: linear-gradient(145deg,#8167d5,#403377); font-size: clamp(44px,7vw,68px); font-weight: 750;
+  transition: transform .15s, box-shadow .15s;
+}
+.pick-tile:nth-child(4n+2) span { background: linear-gradient(145deg,#277e93,#153950); }
+.pick-tile:nth-child(4n+3) span { background: linear-gradient(145deg,#ce6747,#7c223d); }
+.pick-tile:nth-child(4n+4) span { background: linear-gradient(145deg,#489f8b,#194e49); }
+#pick-grid .pick-add span { background: #ffffff08; border: 2px dashed #ffffff55; font-weight: 300; color: #cecbd9; }
+.pick-tile:is(:hover,:focus-visible) span { box-shadow: 0 0 0 4px white; transform: translateY(-4px); }
+#pick-form { max-width: 400px; margin: auto; }
+#pick-form input { width: 100%; padding: 16px; font: inherit; border: 1px solid var(--line); background: var(--bg-2); color: inherit; border-radius: 10px; margin-bottom: 16px; }
+#pick-form button { margin: 4px; }
+#pick-status { color: var(--muted); margin: 22px 0; }
+#pick-logout { display: inline-block; margin-left: 10px; }
 .top-actions:empty { display: none; }
 .top-actions form { margin: 0; }
 .top-actions .who { color: var(--muted); font-size: 13px; font-weight: 600; max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

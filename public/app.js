@@ -14,7 +14,9 @@
     if (!r.ok) throw new Error(body.error || r.statusText);
     return body;
   }
-  async function api(url, opts) { return apiRes(await fetch(url, opts)); }
+  let profile = '';
+  const scoped = url => profile && /^\/api\/(library|item|progress)\b/.test(url) ? url + '?profile=' + encodeURIComponent(profile) : url;
+  async function api(url, opts) { return apiRes(await fetch(scoped(url), opts)); }
   const isOutside = () => !!(state.lib && state.lib.me && state.lib.me.remote);
   const post = (url, data) => api(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) });
 
@@ -179,8 +181,7 @@
     itemCache.set(key, { at: Date.now(), p });
     return p;
   }
-  function applyLibrary(lib, fromEvent, cached = false) {
-    if (cached && lib.me) delete lib.me.clips;
+  function applyLibrary(lib, fromEvent) {
     const newOnes = state.known ? lib.items.filter((i) => !state.known.has(i.key)) : [];
     const sig = JSON.stringify([lib.items, lib.rows]);
     state.lib = lib;
@@ -197,21 +198,14 @@
     topActions();
     if (fromEvent && newOnes.length) toast(`Just added: ${newOnes.slice(0, 2).map((i) => i.title).join(', ')}${newOnes.length > 2 ? ` +${newOnes.length - 2}` : ''}`);
   }
-  function hydrateLibrary() {
-    if (location.protocol === 'https:') { store.set('hs.libCache', null); return; }
-    try {
-      const cached = JSON.parse(store.get('hs.libCache') || 'null');
-      if (cached && Array.isArray(cached.items) && Array.isArray(cached.rows) && cached.items.length) applyLibrary(cached, false, true);
-    } catch { /* ignore stale cache */ }
-  }
   async function loadLibrary(fromEvent) {
-    const pre = !fromEvent && window.__libP ? window.__libP : null;
-    window.__libP = null;
-    const lib = pre ? await apiRes(await pre) : await api('/api/library');
-    applyLibrary(lib, fromEvent);
-    if (!lib.me?.remote) {
-      try { store.set('hs.libCache', JSON.stringify({ items: lib.items, rows: lib.rows, status: lib.status, me: lib.me })); } catch { /* quota */ }
+    const lib = await api('/api/library');
+    if (profile && profile !== lib.me?.profile) {
+      location.reload();
+      return;
     }
+    $('#app').hidden = $('#topbar').hidden = false;
+    applyLibrary(lib, fromEvent);
   }
 
   // The tabs: MCU, Movies, TV Shows and Anime (anime series are only under Anime; anime films are under Movies; MCU
@@ -793,8 +787,8 @@
     if (!position) return Promise.resolve();
     if (final) itemCache.clear();
     const body = JSON.stringify({ fileId: P.fileId, position, duration, final });
-    if (final && !wait && navigator.sendBeacon) { navigator.sendBeacon('/api/progress', new Blob([body], { type: 'application/json' })); return Promise.resolve(); }
-    return fetch('/api/progress', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body, keepalive: true }).catch(() => {});
+    if (final && !wait && navigator.sendBeacon) { navigator.sendBeacon(scoped('/api/progress'), new Blob([body], { type: 'application/json' })); return Promise.resolve(); }
+    return fetch(scoped('/api/progress'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body, keepalive: true }).catch(() => {});
   }
 
   function stopLiveSession() {
@@ -940,9 +934,15 @@
   // frame there. In case a device still blacks out, Android shows a short-lived "Black screen?" button for the first
   // few times: a tap switches that device to the plain subtitles for good (?styled=1 in the address undoes it).
   const ASS = { inst: null, url: null, offset: 0, gen: 0, broken: false, bad: new Set(), chipTimer: null };
+  function storageKey(k) {
+    if (!['hs.audioChoice', 'hs.subsChoice'].includes(k)) return k;
+    const me = state.lib?.me;
+    const key = profile || (me?.remote && me.role !== 'owner' ? me.user : '');
+    return key ? k + '.' + key : k;
+  }
   const store = {
-    get: (k) => { try { return localStorage.getItem(k); } catch { return null; } },
-    set: (k, v) => { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch { /* private mode */ } },
+    get: (k) => { try { return localStorage.getItem(storageKey(k)); } catch { return null; } },
+    set: (k, v) => { try { if (v == null) localStorage.removeItem(storageKey(k)); else localStorage.setItem(storageKey(k), v); } catch { /* private mode */ } },
   };
   if (/[?&]styled=1(&|$)/.test(location.search)) { store.set('hs.plainSubs', null); store.set('hs.subsChip', null); }
   const plainOnly = () => ANDROID && store.get('hs.plainSubs') === '1';
@@ -1515,8 +1515,92 @@
       el.innerHTML = `${partyBtn()}<button class="top-btn${on ? ' on' : ''}" id="sharing-btn" aria-label="Share outside my home" title="Share outside my home">${ICON_SHARE}<span class="lbl">${on ? 'Sharing on' : 'Sharing'}</span></button>`;
       $('#sharing-btn').onclick = openSharing;
     } else el.innerHTML = '';
+    if (me.profiles) {
+      const name = me.profiles.find(p => p.id === profile)?.name || 'Home';
+      const btn = document.createElement('button');
+      btn.className = 'top-btn profile-btn';
+      btn.title = 'Switch profile · ' + name;
+      btn.setAttribute('aria-label', btn.title);
+      btn.textContent = Array.from(name)[0].toUpperCase();
+      btn.onclick = () => location.reload();
+      el.append(btn);
+    }
     if ($('#party-btn')) $('#party-btn').onclick = openParty;
     $('#topbar').classList.toggle('has-actions', !!el.innerHTML);
+  }
+  async function openProfiles() {
+    const grid = $('#pick-grid'), form = $('#pick-form'), input = $('input', form);
+    const status = $('#pick-status'), manage = $('#pick-manage'), retry = $('#pick-retry');
+    const heading = $('#pick-title');
+    let editing = false, target = null, busy = false;
+    function draw(people) {
+      heading.textContent = editing ? 'Manage profiles' : 'Who’s watching?';
+      form.hidden = true;
+      status.textContent = editing ? 'Choose a profile to edit.' : '';
+      grid.hidden = manage.hidden = false;
+      manage.textContent = editing ? 'Done' : 'Manage profiles';
+      grid.replaceChildren();
+      for (const person of people.concat(people.length < 8 ? [null] : [])) {
+        const tile = document.createElement('button');
+        tile.className = 'pick-tile';
+        const icon = document.createElement('span');
+        icon.setAttribute('aria-hidden', 'true');
+        icon.textContent = person ? Array.from(person.name)[0].toUpperCase() : '+';
+        if (!person) tile.classList.add('pick-add');
+        tile.append(icon, person ? person.name : 'Add profile');
+        tile.onclick = () => {
+          if (busy) return;
+          if (person && !editing) return enter(person.id);
+          target = person;
+          heading.textContent = person ? 'Edit profile' : 'Add profile';
+          grid.hidden = manage.hidden = true;
+          form.hidden = false;
+          $('#pick-remove').hidden = !person?.id;
+          $('#pick-save').textContent = person ? 'Save changes' : 'Create profile';
+          status.textContent = person ? '' : 'A fresh start with separate watch progress and track choices.';
+          input.value = person?.name || '';
+          input.focus();
+        };
+        grid.append(tile);
+      }
+      manage.onclick = () => { if (!busy) { editing = !editing; draw(people); } };
+      $('#pick-cancel').onclick = () => { if (!busy) draw(people); };
+    }
+    async function enter(id) {
+      busy = true;
+      profile = id;
+      status.textContent = 'Loading your library…';
+      try {
+        await loadLibrary();
+        if (!state.lib) return;
+        $('#picker').hidden = true;
+        loadParty().catch(() => {});
+        connectEvents();
+      } catch (e) {
+        busy = false;
+        status.textContent = e.message;
+        retry.hidden = false;
+      }
+    }
+    async function change(action) {
+      if (busy) return;
+      busy = true;
+      let result;
+      try { result = await post('/api/profiles', { action, id: target?.id, name: input.value }); }
+      catch (e) { busy = false; status.textContent = e.message; return; }
+      if (action === 'add') return enter(result.id);
+      openProfiles();
+    }
+    form.onsubmit = e => { e.preventDefault(); change(target ? 'rename' : 'add'); };
+    $('#pick-remove').onclick = () => {
+      if (target?.id && confirm('Remove ' + target.name + ' and their progress on every device?')) change('remove');
+    };
+    retry.onclick = () => location.reload();
+    try {
+      const data = await api('/api/profiles');
+      $('#pick-logout').hidden = !data.remote;
+      draw(data.profiles);
+    } catch (e) { status.textContent = e.message; retry.hidden = false; }
   }
   const ICON_SHARE = '<svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M4.9 19.1a10 10 0 0 1 0-14.2M19.1 4.9a10 10 0 0 1 0 14.2M7.8 16.2a6 6 0 0 1 0-8.4M16.2 7.8a6 6 0 0 1 0 8.4"/><circle cx="12" cy="12" r="2" fill="currentColor"/></svg>';
   const ICON_EXIT = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg>';
@@ -1757,9 +1841,7 @@
   async function loadParty() {
     let info = null;
     const mine = ++WP.req;
-    const pre = !WP.token && window.__partyP ? window.__partyP : null;
-    window.__partyP = null;
-    try { info = (pre ? await apiRes(await pre) : await pApi('/api/party/info')).party; } catch { return; } // an older server without Watch Party: nothing to show
+    try { info = (await pApi('/api/party/info')).party; } catch { return; }
     if (mine !== WP.req) return; // a newer answer is on its way (e.g. the party was started while this one was asked)
     const was = WP.info;
     if (!info || !info.mine) { if (WP.token) { WP.token = ''; store.set('hs.party.host', ''); } }
@@ -2388,7 +2470,7 @@
     };
   }
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) return;
+    if (document.hidden || !state.lib) return;
     if (!libEs || libEs.readyState === 2) connectEvents();
     if (WP.token && WP.info && WP.info.mine && (!WP.es || WP.es.readyState === 2)) startHostPoll();
     if (state.dirty && $('#player').hidden) { state.dirty = false; loadLibrary(true).catch(() => {}); }
@@ -2409,10 +2491,6 @@
   $('#rows').addEventListener('pointerover', armPrefetch, { passive: true });
   $('#rows').addEventListener('focusin', armPrefetch, { passive: true });
 
-  hydrateLibrary();
-  Promise.all([
-    loadLibrary().catch((e) => { if (!state.lib) { $('#empty').hidden = false; $('#empty').textContent = `Can't reach the server: ${e.message}`; } }),
-    loadParty().catch(() => {}),
-  ]);
-  connectEvents();
+  store.set('hs.libCache', null);
+  openProfiles();
 })();
