@@ -30,6 +30,7 @@ const chapters = require('./lib/chapters');
 
 const cfg = config.load();
 const clips = new Clips(cfg);
+const preview = require('./lib/previews').previews(cfg.ffmpegPath);
 const control = new (require('./lib/control').Control)();
 const countMedia = chunk => { control.bytes += chunk.length; };
 const profiles = new (require('./lib/profiles').Profiles)(cfg.dataDir);
@@ -1298,6 +1299,14 @@ async function handle(req, res, ctx = HOME) { // eslint-disable-line complexity
       const selected = profiles.resolve(ctx, q.profile);
       if (!selected && b !== 'library') return send(res, 409, { error: 'Profile unavailable. Reload HomeStream.' });
       if (selected) ctx = selected;
+    }
+    if (b === 'preview') {
+      if (req.method !== 'GET' || parts.length !== 3 || ctx.guest || ctx.open || ctx.party ||
+          (!ctx.remote && !Remote.homePage(req) && !res.hasHeader('Access-Control-Allow-Origin')))
+        return send(res, 404, 'Not found');
+      const frame = await preview(lib.file(c), q.at);
+      if (!frame) return send(res, 204, '');
+      return send(res, 200, frame, { 'Content-Type': 'image/jpeg', 'Cache-Control': 'private, no-store' });
     }
     if (b === 'profiles') {
       const tvClient = ctx.tv || (!ctx.remote && res.hasHeader('Access-Control-Allow-Origin') &&

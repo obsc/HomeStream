@@ -591,6 +591,10 @@
     try { plan = await api(`/api/play/${P.fileId}?${qs}`, hdrs); } catch (e) { showMsg(`Couldn’t play this file.<br><small>${esc(e.message)}</small>`); return; }
     stopLiveSession();
     P.plan = plan;
+    scrub.hidden = !(plan.duration > 1);
+    slider.max = Math.max(1, Math.ceil(plan.duration || 0) - 1);
+    slider.value = 0;
+    hidePreview();
     P.offset = plan.offset || 0;
     P.t0 = Date.now();
     clog('plan', { kind: plan.kind, caps: P.airplay ? 'airplay' : CAPS, ua: navigator.userAgent.slice(0, 120) });
@@ -856,6 +860,7 @@
     if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
     hideAudioMenu(); hideSubsMenu(); hideSkip(); clearReactions(); showMsg('');
     partyStopped(); hidePlayerChat();
+    hidePreview(); scrub.hidden = true;
     P.fileId = null; P.plan = null;
     if (key) {
       await Promise.race([saved, new Promise((r) => setTimeout(r, 1500))]);
@@ -1431,7 +1436,10 @@
       playFile(act.next.id, { item: P.item });
       return;
     }
-    const target = act.end;
+    seekTo(act.end);
+  }
+  function seekTo(target) {
+    if (!P.plan) return;
     const rel = target - (P.offset || 0);
     const sk = video.seekable;
     if (rel >= 0 && (P.plan.kind === 'file' || P.plan.whole || (sk.length && rel <= sk.end(sk.length - 1) + 1))) {
@@ -1499,6 +1507,49 @@
 
   // auto-hide the top bar while playing (docked Watch Party chat lives outside #player-stage so typing in chat won't wake it)
   let idleTimer = null;
+  const scrub = $('#scrub'), slider = $('input', scrub), tip = $('#scrub-tip');
+  let dragging = false, requested = '', previewTimer;
+  function hidePreview() {
+    clearTimeout(previewTimer);
+    requested = '';
+    dragging = false;
+    tip.hidden = true;
+    $('img', tip).hidden = true;
+  }
+  function previewAt(seconds) {
+    const t = Math.round(seconds);
+    const width = slider.clientWidth;
+    const stamp = new Date(t * 1000).toISOString().slice(t >= 3600 ? 11 : 14, 19);
+    tip.hidden = false;
+    $('output', tip).textContent = stamp;
+    tip.style.left = Math.max(100, Math.min(width - 100, width * t / slider.max)) + 'px';
+    const url = '/api/preview/' + encodeURIComponent(P.fileId) + '?at=' + (t - t % 5);
+    if (requested === url) return;
+    requested = url;
+    clearTimeout(previewTimer);
+    const frame = $('img', tip);
+    frame.hidden = true;
+    previewTimer = setTimeout(() => {
+      const img = new Image();
+      img.onload = () => {
+        if (url !== requested) return;
+        img.alt = '';
+        frame.replaceWith(img);
+      };
+      img.src = url;
+    }, 85);
+  }
+  slider.onpointerdown = () => { dragging = true; previewAt(+slider.value); };
+  slider.onpointermove = e => {
+    if (dragging) return;
+    const bounds = slider.getBoundingClientRect();
+    previewAt(slider.max * Math.max(0, Math.min(1, (e.clientX - bounds.left) / bounds.width)));
+  };
+  slider.oninput = () => previewAt(+slider.value);
+  slider.onchange = () => { seekTo(+slider.value); hidePreview(); };
+  slider.onpointerleave = () => { if (!dragging) hidePreview(); };
+  slider.onpointerup = slider.onpointercancel = slider.onblur = hidePreview;
+  video.addEventListener('timeupdate', () => { if (!dragging) slider.value = currentPosition(); });
   function wake() {
     $('#player').classList.remove('idle');
     clearTimeout(idleTimer);
@@ -1510,7 +1561,7 @@
   $('#player-close').onclick = () => closePlayer();
   function toggleFullscreen() {
     if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
-    else if (video.requestFullscreen) video.requestFullscreen().catch(() => {});
+    else if ($('#player-stage').requestFullscreen) $('#player-stage').requestFullscreen().catch(() => {});
     else if (video.webkitEnterFullscreen) video.webkitEnterFullscreen();
   }
   document.addEventListener('keydown', (e) => {

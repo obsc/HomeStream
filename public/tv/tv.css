@@ -280,3 +280,5 @@ body.osd-on #skip-btn { bottom: 290px; }
   84% { opacity: 1; }
   100% { opacity: 0; transform: translate3d(-50%, -560px, 0); }
 }
+
+#seek-preview { display: none; position: absolute; width: 288px; bottom: 36px; margin-left: -144px; border-radius: 12px; }

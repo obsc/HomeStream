@@ -1022,12 +1022,21 @@ function nudgeSeek(dir) {
   showOsd(true);
   updateBar();
   clearTimeout(seekState.timer);
+  const preview = $('#seek-preview');
+  if (preview && !PT.following) {
+    preview.style.left = clamp(100 * seekState.target / P.duration, 10, 90) + '%';
+    preview.style.display = 'none';
+    preview.onload = () => { if (seekState.target != null) preview.style.display = 'block'; };
+    preview.src = SERVER + '/api/preview/' + encodeURIComponent(P.file.id) + '?at=' + Math.floor(seekState.target);
+  }
   seekState.timer = setTimeout(commitSeek, 900);
 }
 function seekBy(sec) { nudgeSeekTo(clamp(currentPos() + sec, 0, Math.max(0, P.duration - 3))); }
 function nudgeSeekTo(t) { seekState.target = t; seekState.presses = 0; commitSeek(); }
 function commitSeek() {
   clearTimeout(seekState.timer);
+  const preview = $('#seek-preview');
+  if (preview) preview.style.display = 'none';
   const t = seekState.target; seekState.target = null; seekState.presses = 0;
   if (t == null || !P.ready) return;
   if (P.plan.kind === 'file') {
@@ -1102,6 +1111,8 @@ function hideOsd() {
 }
 const OSD_EL = {};
 function updateBar() {
+  const preview = $('#seek-preview');
+  if (preview && seekState.target == null) preview.style.display = 'none';
   const osd = OSD_EL.osd || $('#osd');
   if (!osd.classList.contains('on')) return;
   const dur = P.duration || 1;
@@ -1942,7 +1953,7 @@ function shell() {
       <div id="osd">
         <div class="osd-top"><div class="osd-title"></div><div class="osd-badge"></div></div>
         <div class="osd-bottom">
-          <div class="nav-row"><div class="bar-wrap fx bar-focus"><div class="bar-bg"><div class="bar-fill"></div><div class="bar-knob"></div></div></div></div>
+          <div class="nav-row"><div class="bar-wrap fx bar-focus"><div class="bar-bg"><img id="seek-preview" alt=""><div class="bar-fill"></div><div class="bar-knob"></div></div></div></div>
           <div class="times"><span class="t-now"></span><span class="t-left"></span></div>
           <div class="controls nav-row"></div>
         </div>
