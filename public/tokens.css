@@ -19,10 +19,14 @@ h1, h2, h3 { font-family: var(--display-face); min-width: 0; text-wrap: balance;
 #picker { background: radial-gradient(ellipse at 50% 18%,var(--panel),var(--ink) 70%) }
 .pick-tile span img, .profile-btn img { display: block; width: 100%; border-radius: inherit }
 .top-actions .profile-btn { padding: 0; width: 36px; height: 36px; overflow: hidden }
-#pick-form { max-width: 470px }
+.pick-box, #pick-form { min-width: 0 }
+#picker { grid-template-columns: minmax(0, 1fr) }
+#pick-form { width: 100%; max-width: 470px }
 #pick-form fieldset { border: 0; margin: 0 0 16px; padding: 0; display: flex; justify-content: center }
 #pick-form legend { margin: auto; padding-bottom: 8px }
 #pick-form .choice { background: none; padding: 0; border: 0; border-radius: 24%; width: min(12vw,60px); margin: 4px }
+#pick-form fieldset:first-child { display: grid; grid-template-columns: repeat(6,minmax(0,1fr)); gap: 12px; min-width: 0; margin: 0 auto 20px; max-width: 392px }
+#pick-form fieldset:first-child .choice { width: 100%; margin: 0 }
 #pick-form .choice img { display: block; width: 100% }
 #pick-form [aria-pressed=true] { outline: 3px solid var(--paper); outline-offset: 2px }
 #pick-form .swatch { width: 32px; height: 32px; margin: 4px 8px; border-radius: 50% }
@@ -60,3 +64,10 @@ h1, h2, h3 { font-family: var(--display-face); min-width: 0; text-wrap: balance;
   .host-nav + main h1 { font-size: 30px }
 }
 button:active:not(:disabled), .host-nav a:active { opacity: .78 }
+
+@media (max-width: 500px) {
+  #picker { padding: 24px 16px }
+  #pick-title { margin: 16px 0 24px }
+  #pick-form fieldset:first-child { gap: 8px }
+  #pick-form .track-prefs select { padding: 8px }
+}

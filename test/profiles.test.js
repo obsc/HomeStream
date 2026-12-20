@@ -64,3 +64,14 @@ test('preset settings and watchlists persist per profile and reject invalid inpu
   assert.equal(p.list(home)[0].titles, undefined);
   assert.deepEqual(change({ ...save, saved: false }).titles, []);
 });
+
+test('every preset portrait has a local SVG and can be selected', t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hs-avatar-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const p = new Profiles(dir);
+  assert.equal(new Set(p.avatars).size, 30);
+  for (const avatar of p.avatars) {
+    assert.ok(fs.existsSync(path.join(__dirname, '../public', avatar + '.svg')));
+    assert.equal(p.change({}, { action: 'rename', id: '', name: 'Home', avatar }).id, '');
+  }
+});

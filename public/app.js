@@ -1615,8 +1615,9 @@
     const status = $('#pick-status'), manage = $('#pick-manage'), retry = $('#pick-retry');
     const heading = $('#pick-title');
     let editing = false, target = null, busy = false, settings = {};
+    let avatars = ['fox', 'bear', 'cat', 'panda', 'bunny', 'frog'];
     function options(person, index) {
-      const avatars = ['fox', 'bear', 'cat', 'panda', 'bunny', 'frog'];
+
       const accents = ['coral', 'mint', 'sky', 'gold', 'rose'];
       const langs = { en: 'English', ko: 'Korean', zh: 'Chinese', ja: 'Japanese', es: 'Spanish', fr: 'French', de: 'German' };
       settings = { avatar: person?.avatar || avatars[index % avatars.length], accent: person?.accent || 'coral',
@@ -1740,6 +1741,7 @@
       } else if (navigation === 'back_forward') resume = history.state?.hostProfile;
       if (!data.remote && data.profiles.some(p => p.id === resume)) return enter(resume);
       try { sessionStorage.removeItem('hs.hostProfile'); } catch { /* storage disabled */ }
+      avatars = data.avatars || avatars;
       draw(data.profiles);
     } catch (e) { status.textContent = e.message; retry.hidden = false; }
   }
