@@ -22,9 +22,10 @@ const crypto = require('crypto');
 const S = require('./subs-speech');
 const z = require('./subs-zh');
 const F = require('../lib/subfetch');
-const { playing } = require('./translate/llm');
 const { held } = require('../lib/arriving');
-const ROOT = path.join(__dirname, '..'); const DATA = path.join(ROOT, 'data'); const CORRECTED = path.join(DATA, 'subs-corrected');
+const cfg = require('../lib/config').load();
+const DATA = cfg.dataDir; const CORRECTED = path.join(DATA, 'subs-corrected');
+const playing = () => { try { return Date.now() - fs.statSync(path.join(DATA, 'play.log')).mtimeMs < 5 * 60e3; } catch { return false; } };
 const argv = process.argv.slice(2); const val = (n) => (argv.includes(n) ? argv[argv.indexOf(n) + 1] : '');
 const VIDEO = val('--video-id');
 const RECHECK = !!VIDEO && argv.includes('--recheck');
@@ -84,7 +85,15 @@ function byWords(ours, theirs) {
 }
 
 // ------------------------------------------------------------------ one video
-const LANG = (s) => { const l = String(s.language || '').toLowerCase(); return /^en/.test(l) ? 'en' : /^(zh|chi|zho)/.test(l) ? 'zh' : /^ko/.test(l) ? 'ko' : ''; };
+const audio = require('../lib/audio');
+const LANG = (s) => {
+  const l = String(s.language || '').toLowerCase().split(/[-_]/)[0];
+  if (!l || l === 'und' || l === 'zxx') return '';
+  if (/^(en|eng|enm)$/.test(l)) return 'en';
+  if (/^(zh|chi|zho|cmn|yue|chs|cht)$/.test(l)) return 'zh';
+  if (/^(ko|kor)$/.test(l)) return 'ko';
+  return audio.langCode(l) || l;
+};
 function tracksOf(f) {
   const dir = path.join(DATA, 'subs', f.id); const out = [];
   for (const [list, pre] of [[(f.probe && f.probe.subtitles) || [], ''], [(f.sidecar && f.sidecar.subtitles) || [], 'm']]) for (const s of list) {
@@ -100,7 +109,7 @@ const corrected = (t) => { try { return fs.statSync(path.join(CORRECTED, `${cryp
 async function one(f, item, offsets) {
   const tracks = tracksOf(f).filter((t) => RECHECK || !S.doneBefore(`${f.id}/${t.name}`, t.file) && !corrected(t)).map((t) => ({ ...t, text: textOf(t.shown) })).map((t) => ({ ...t, cues: z.parseAny(t.text).cues.filter((c) => c.text && c.text.trim()) })).filter((t) => t.cues.length >= 50);
   if (!tracks.length) return [];
-  const loud = await S.loudnessOf(f.path, require('../lib/config').load().ffmpegPath);
+  const loud = await S.loudnessOf(f.path, cfg.ffmpegPath);
   for (const t of tracks) t.fit = S.fit(t.cues, loud);
   const top = Math.max(...tracks.map((t) => t.fit.height)); let list = null; const res = [];
   for (const t of tracks) {

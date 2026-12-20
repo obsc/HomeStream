@@ -1,24 +1,24 @@
 # HomeStream
 
-HomeStream serves movies, shows, and home videos from folders on your computer. Start an episode on your phone, pick your profile on the TV, and resume where you left off. For a movie night with friends, start a Watch Party. For a single highlight, send a temporary clip link.
+HomeStream streams movies, shows, and home videos from folders on your own computer. Start an episode on your phone, pick your profile on the TV, and pick up where you left off. Host a Watch Party to stay in sync with friends, or share a single highlight clip with an expiring link.
 
 ![Selecting Home, opening the library, and scrolling down to the Movies shelf](docs/media/browse.gif)
 
-[Setup](#setup) · [Profiles](#profiles) · [Profile customization](#profile-customization) · [Subtitles](#subtitles) · [Control Center](#control-center) · [Game Clips](#game-clips) · [Sharing](#sharing) · [Watch Party](#watch-party) · [Samsung TV](#samsung-tv)
+[Setup](#setup) · [Profiles](#profiles-and-browsing) · [Subtitles](#subtitles) · [Control Center](#control-center) · [Game Clips](#game-clips) · [Sharing](#sharing) · [Watch Party](#watch-party) · [Samsung TV](#samsung-tv)
 
 ## Setup
 
 ### Windows
 
-1. Download or clone this repository into a folder where you have room for the library cache.
-2. Run [setup.bat](setup.bat). It uses WinGet to install missing tools, asks for your media folder, and sets up the tray app. The firewall prompt allows port `8420` on private networks.
-3. Open [HomeStream](http://localhost:8420/) on the host. For a phone on the same Wi-Fi, right-click the tray icon and choose **Copy address for phones**.
+1. Clone or download this repository to a drive with room for your media cache.
+2. Run [setup.bat](setup.bat). It installs Node.js and FFmpeg with WinGet if missing, prompts for your media folder and optional TMDB key, opens port `8420` on private networks, and installs the background tray app.
+3. Open [http://localhost:8420](http://localhost:8420) on the host. To open HomeStream on a phone on the same Wi-Fi, right-click the tray icon and choose **Copy address for phones**.
 
-### Manual setup on Windows, macOS, or Linux
+### macOS, Linux, or manual Windows setup
 
-Install Node.js 20 or newer and FFmpeg 6 or newer. Check that `node -v`, `ffmpeg -version`, and `ffprobe -version` work in your terminal. The core server needs no npm packages.
+Install Node.js 20+ and FFmpeg 6+ (verify `node -v`, `ffmpeg -version`, and `ffprobe -version`). The server uses only Node's built-in modules, with no `npm install` needed.
 
-Copy [config.example.json](config.example.json) to `config.json` in the project folder. Set `mediaDirs` to the folders you want HomeStream to scan. For example, a Linux host with an external drive could use this minimal configuration.
+Copy [config.example.json](config.example.json) to `config.json` and point `mediaDirs` at your folders:
 
 ```json
 {
@@ -28,133 +28,119 @@ Copy [config.example.json](config.example.json) to `config.json` in the project 
 }
 ```
 
-Run `node server.js` from the project folder. Open [http://localhost:8420](http://localhost:8420) on that computer or `http://<host-lan-ip>:8420` on another device. Use Safari on iPhone or iPad and Chrome on Android. Keep the host awake while anyone is watching.
+Start the server with `node server.js`, then open `http://localhost:8420` on the host or `http://<host-lan-ip>:8420` from another device (Safari on iPhone/iPad, Chrome on Android). Keep the host awake while anyone is watching.
 
 ### Organize your files
 
-HomeStream watches subfolders and waits for downloads to finish. A release year helps match movies. Use season and episode numbers such as `S01E02` to group a series. If a title matches the wrong release, open its details on your home network and choose **Wrong title?**.
+HomeStream watches subfolders recursively and waits for downloads to settle before indexing. A release year helps match movies. For series, use `S01E02` markers or numbered files inside a season folder (`Season 01/01 - Pilot.mkv`). If a title matches the wrong release, open its details on your home network and click **Wrong title?**.
 
 ```text
 Media/
 ├── Movies/
 │   ├── Afterglow (2025).mp4
 │   ├── Afterglow (2025).en.srt
-│   ├── Afterglow (2025).ko.srt
-│   └── Afterglow (2025).zh.srt
+│   └── Afterglow (2025).es.srt
 ├── TV Shows/
 │   └── Low Tide/Season 01/Low Tide S01E02.mkv
 └── Anime/
     └── Orbit/Season 01/Orbit S01E01.mkv
 ```
 
-Add an optional [TMDB API key](https://www.themoviedb.org/settings/api) under `tmdbApiKey` for artwork and episode details. Metadata and subtitle searches can send title or release information to outside providers.
+Add a free [TMDB API key](https://www.themoviedb.org/settings/api) under `tmdbApiKey` for posters, backdrops, ratings, and episode descriptions. HomeStream caches downloaded artwork and episode stills in `<mediaDir>/.homestream/` when the folder is writable, falling back to `data/` on read-only mounts.
 
-## Profiles
+## Profiles and browsing
 
-Pick a profile when you open HomeStream. **Add profile** starts a fresh watch history. Each group can have up to eight profiles. Devices on the home network and the remote owner account share the home group. Other remote accounts each get their own group.
+Pick a profile when you open HomeStream, or choose **Add profile** to start a separate watch history and **My List** (up to eight profiles per group). Devices on your home network and the remote owner account share the home group; each guest account under [Sharing](#sharing) gets its own group.
 
-### Profile customization
-
-Open **Manage profiles** in a browser to pick one of 30 animal portraits. Choose an accent color and default audio and subtitle languages. HomeStream accepts preset pictures only. A track you choose for a show takes priority over the profile default. Click your portrait to switch profiles. A fresh visit or reload opens the picker. On the host, the **Home Stream** link and browser Back both keep your selection when you return from Control Center or Game Clips in the same tab.
-
-Profiles separate watch history. Anyone on your home network can pick a home profile, so use [Sharing](#sharing) accounts to control outside access.
+Open **Manage profiles** in a browser to pick from 30 preset animal portraits, an accent color, and default audio and subtitle languages. A track you pick during playback overrides the profile default for that title. Click your portrait at the top right to switch profiles.
 
 ![All 30 animal portraits and profile settings](docs/media/portraits.png)
 
-### Browse the library
-
-Open **Browse** for Movies, TV Shows, and Anime. Use the bars below the featured title to switch movies. Hover over a poster or focus it with the keyboard to play it, see details, or save it. On touchscreens, tap a poster to open the same actions. If your device requests reduced motion, HomeStream keeps the featured title still.
-
-### My List
-
-An empty **My List** shows a tip under the heading. Select **+ My List** on a title to save it for this profile. Open **My List** in the browser or find the shelf on the TV home screen. Open a saved title to remove it. Changes sync through the server when you reload the library.
-
-### Timeline previews
-
-Hover over the player timeline or drag the handle to see a nearby frame. Release to seek. Samsung TV shows a preview when you use the remote to seek. Native device players use their own controls. If the server is busy, you can still seek by time.
+Open **Browse** for **Movies**, **TV Shows**, and **Anime** (with matching tabs on Samsung TV). Use the bars under the featured hero to switch titles, hover or focus a poster to play, open details, or toggle **+ My List**, and hover or drag the player seek bar to preview nearby frames before seeking.
 
 ## Subtitles
 
-Open the subtitle menu during playback and check up to two languages. You can watch with English and Korean while someone else in the same Watch Party uses Chinese. Audio selection is individual too.
+Open the subtitle menu during playback to select one language or check two at once for dual subtitles. Every viewer in a Watch Party chooses their own audio and subtitle tracks independently.
 
 ![Selecting English, adding Chinese, and watching with both lines visible](docs/media/dual-subtitles.gif)
 
-HomeStream reads embedded tracks and matching `.srt`, `.vtt`, `.ass`, or `.ssa` files. Keep the video filename up to its extension and append a language code as in the example above. Use `.zh-Hans` or `.zh-Hant` to distinguish Simplified and Traditional Chinese.
+HomeStream reads embedded tracks (including styled `.ass` subtitles with attached fonts and Blu-ray PGS picture tracks via built-in OCR) and sidecar `.srt`, `.vtt`, `.ass`, or `.ssa` files placed beside the video with a matching filename stem plus language code (such as `Movie.en.srt`, `Movie.es.srt`, `Movie.zh-Hans.srt`, or `Movie.zh-Hant.srt`). All subtitle languages show by default; set `subtitleLanguages` to an array like `["en", "es"]` in `config.json` to filter the menu.
 
-On Windows hosts, the background timing check compares subtitle cues with speech activity without transcribing the audio. It accounts for translations that split or combine lines. It yields during playback and resumes from saved progress. A checked video can have several tracks and may need no corrections.
+On Windows hosts, the background timing pass checks subtitle cues against voice activity without transcribing audio, pausing automatically while anything plays and resuming from saved progress:
 
-- Corrections for embedded tracks live in `data/subs-corrected/`. The video stays intact.
-- When the timing worker rewrites an eligible subtitle file, it backs up the previous timing in `data/subs-timing-backup/`.
-- Check `data/subs-timing-report.txt` for uncertain matches. Set `"subtitleTiming": false` in `config.json` to disable the pass.
+- Timing fixes for embedded tracks are saved in `data/subs-corrected/`, leaving original video files untouched.
+- Original sidecar files are backed up to `data/subs-timing-backup/` before rewriting.
+- Uncertain matches are logged in `data/subs-timing-report.txt`. Set `"subtitleTiming": false` in `config.json` to disable it.
 
 ## Control Center
 
-On the host, use the top bar to switch between Control Center and Game Clips or select HomeStream to return to the library. From the library, open the activity icon at the bottom right of the library or go to [Control Center](http://localhost:8420/control). It refreshes every five seconds.
+On the host computer, click the activity icon at the bottom right of the library or open [http://localhost:8420/control](http://localhost:8420/control). The page refreshes every five seconds and stays restricted to the host.
 
 ![Control Center showing sample CPU and memory use, subtitle timing, media preparation, and pending counts](docs/media/control.png)
 
-The charts keep up to an hour of CPU, NVIDIA GPU, memory, media traffic, and free space readings in memory. Hover over a chart to inspect a sample. Restarting clears the history. Time estimates use progress observed while Control Center is open. They need at least 15 seconds of measurements and can change with the workload.
-
-Expand **Pending** to see upcoming titles. Timing counts videos. The checked and corrected totals count individual tracks since the last restart.
-
-CPU, GPU, and memory readings cover the host computer. **Pause preparation** requeues unfinished media preparation. Playback and clip exports continue. **Clear idle cache** removes older prepared copies and leaves original media and clips alone.
+Charts retain up to an hour of in-memory host CPU, memory, media traffic, free space, and (on NVENC hosts) NVIDIA GPU usage; hover over a sparkline to inspect individual samples. Expand **Pending** to view queued timing, media preparation, OCR, and clip jobs. Use **Pause preparation** to halt background remuxing without interrupting playback or clip exports, or **Clear idle cache** to free prepared copies older than a day while leaving originals and clips untouched.
 
 ## Game Clips
 
-**Put copies in `Media/Game Clips/` inside the HomeStream project.** This folder stays in the same place even if you point `mediaDirs` at another drive. HomeStream automatically prepares recordings as H.264 MP4 files up to 1080p with AAC audio when present. Successful conversion can replace the file you put there.
+Drop recordings into `Media/Game Clips/` inside the HomeStream folder (or configure `clipsDir` in `config.json`). HomeStream converts recordings into H.264/AAC MP4 files up to 1080p so they stream cleanly in browsers; conversion requires at most one audio track and no embedded subtitles, and trimming requires a hardware encoder or `allowSoftwareTranscode: true`.
 
-If conversion fails, check that the recording has at most one audio track and no embedded subtitles. Trimming needs a hardware encoder or `allowSoftwareTranscode` enabled.
-
-1. On the host, click the gamepad at the bottom right of the library or open [Game Clips Studio](http://localhost:8420/clips). Select a recording to watch it. The display title and description are private.
-2. Open **Trim a highlight**. Drag the markers or pause and use **Set start** and **Set end**. Preview the cut and optionally remove audio.
-3. Choose **Save as new clip**. Trimming keeps the prepared recording and its links intact.
-4. To share only the highlight, select the new clip. With [outside sharing](#sharing) enabled, choose **1 hour**, **24 hours**, or **7 days**, then **Create link**.
+1. On the host, click the gamepad icon at the bottom right of the library or open [http://localhost:8420/clips](http://localhost:8420/clips) to browse and play recordings. Titles and descriptions stay private to the host.
+2. Open **Trim a highlight**, set start and end times, preview the cut, and click **Save as new clip** (the original recording and any existing links stay intact).
+3. With [outside sharing](#sharing) enabled, select a clip, pick **1 hour**, **24 hours**, or **7 days**, and click **Create link**.
 
 ![Game Clips Studio with a sample recording trimmed from 16 to 42 seconds](docs/media/clips.png)
 
-Anyone with the URL can watch or save that clip. The link grants no library access. **Revoke** stops access through the link. Creating another link for the same clip replaces the previous one. Restarting HomeStream expires every clip link. Copies someone already saved remain on their device.
+Anyone with a clip link can watch or download that clip without access to your library. Creating a new link replaces the previous one for that clip, **Revoke** stops access immediately, and restarting HomeStream expires all temporary clip links.
 
 ## Sharing
 
-Outside access starts off. On a trusted home network, open **Sharing**, enter your [DuckDNS](https://www.duckdns.org/) subdomain and token, and turn on **Share outside my home**. Create a separate account for each person who needs library access. Mark only the owner account **This is me**.
+Outside access is off by default. On your home network, click **Sharing**, enter a free [DuckDNS](https://www.duckdns.org/) subdomain and token, create accounts for friends (marking only your own account **This is me**), and turn on **Share outside my home**.
 
-HomeStream requests a Let's Encrypt certificate and serves HTTPS on port `8443`. Follow the router instructions in Sharing if automatic port mapping fails. Test the generated address on mobile data. Some routers refuse connections to their own public address from inside the house.
+HomeStream obtains and renews a Let's Encrypt TLS certificate automatically, serves HTTPS (HTTP/2 and HTTP/1.1) on port `8443`, and attempts UPnP port forwarding (showing manual router steps if UPnP is unavailable). Test the address from mobile data, as many routers block loopback connections to their own public IP.
 
-Keep port `8420` private. Devices on the home network can change Sharing settings and reveal saved passwords. Only the host computer can open Control Center and Game Clips Studio. Keep `config.json`, `data/`, media, and TV signing certificates out of Git.
+Keep port `8420` private to your LAN. Devices on the home network can edit Sharing settings and view saved account passwords, while Control Center and Game Clips Studio are limited to the host PC. Never commit `config.json`, `data/`, media folders, or TV signing certificates.
 
 ## Watch Party
 
-Select **Watch Party** and start a room. Send the invite to your guests, then play a title. Guests enter a name and join the host's playback. The room keeps playback in sync. Chat messages float up over the video and fade out. You can still read them in Stream Chat. Ending the party expires the invite.
+Click **Watch Party** to start a room, copy the invite link for friends, and play any movie or episode normally. Guests pick a display name and stay synced to the host over Server-Sent Events with automatic drift correction. Chat messages float across the screen and stay readable in the collapsible Stream Chat panel. Ending the party invalidates the invite link.
 
 ![Messages rise over Low Tide and fade while the conversation stays visible in Stream Chat](docs/media/watch-party-floating-chat.gif)
 
-Run `node tools/fetch-7tv.js` once to download an optional emote pack. HomeStream then serves the files locally.
+Run `node tools/fetch-7tv.js` once to download an optional pack of 7TV static and animated emotes served directly from your host.
 
 ## Samsung TV
 
-Preview the [TV interface](http://localhost:8420/tv/index.html) with the arrow keys, Enter, and Backspace. On a Samsung Tizen TV, use the remote to pick or create a profile.
+Preview the [TV interface](http://localhost:8420/tv/index.html) in a desktop browser with the arrow keys, Enter, and Backspace. On a Samsung Tizen TV (2018+ / Tizen 4.0+):
 
 ![Moving the TV remote focus between profiles and Add profile](docs/media/samsung-tv.gif)
 
-On the TV, open **Apps**, enter `12345`, and enable Developer Mode. Enter the Windows PC's LAN address as the host and restart the TV. From PowerShell in the project folder, replace the placeholder with your TV's address and run the installer.
+1. Open **Apps** on the TV, enter `12345` on the remote, turn on **Developer Mode**, set the Host PC IP to your server's LAN IP, and restart the TV.
+2. From PowerShell in the HomeStream folder, run the installer with your TV's IP:
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File .\tools\tv\install-tv.ps1 -TvIp <TV_LAN_IP>
 ```
 
-Keep `tools/tv/cert/` for signing updates. The installed app loads its interface from HomeStream at launch.
+Keep `tools/tv/cert/` so future installs use the same signing certificate. The installed `.wgt` shell loads the TV interface from your HomeStream server on every launch, so UI updates arrive automatically without reinstalling.
 
-## Playback and storage
+## Playback and configuration
 
-HomeStream plays the original video when the device supports it. FFmpeg can move compatible streams into another container or re-encode incompatible video. An MP4 file can contain different codecs, so the extension alone doesn't guarantee playback.
+HomeStream direct-plays original files whenever the client supports the container and codecs, remuxes compatible streams without re-encoding when only the container or audio needs adjustment, and falls back to hardware (or optional CPU) transcoding only when required.
 
-| Setting in `config.json` | What it changes |
-| --- | --- |
-| `optimize` | `"cache"` keeps prepared MP4 copies. `"off"` disables background media preparation. `"replace"` can delete the original MKV after conversion. |
-| `cacheDir` | Choose another location for prepared files. The default is `data/optimized/`. |
-| `cacheLimitGB` / `minFreeGB` | The example config allows 300 GB of prepared files and reserves 50 GB of free space. |
-| `allowSoftwareTranscode` | Set to `true` to allow CPU encoding when hardware encoding is unavailable. |
-| `rescanMinutes` | The example schedules a full library scan every 10 minutes. |
-| `language` | Sets the metadata language. The example uses `en-US`. |
+| Setting in `config.json` | Default | What it controls |
+| --- | --- | --- |
+| `mediaDirs` | `["./Media"]` | Folders HomeStream watches recursively for movies and shows. |
+| `port` | `8420` | Local HTTP port for LAN devices and Samsung TVs. |
+| `tmdbApiKey` | `""` | Optional TMDB v3/v4 key for artwork, ratings, and episode info. |
+| `language` | `"en-US"` | Preferred metadata language. |
+| `subtitleLanguages` | `"all"` | `"all"` to show every subtitle language, or an array such as `["en", "es"]`. |
+| `fetchSubtitles` | `false` | Opt-in background online subtitle lookup (`subdlApiKey` optional). |
+| `subtitleTiming` | `true` | Windows background voice-alignment pass for subtitles. |
+| `optimize` | `"cache"` | `"cache"` builds iPhone-ready MP4 copies; `"off"` converts only on demand; `"replace"` remuxes MKVs to MP4 in place and deletes the original MKV. |
+| `cacheDir` | `""` | Custom directory for prepared copies (defaults to `data/optimized/`). |
+| `cacheLimitGB` / `minFreeGB` | `300` / `50` | Maximum prepared-copy cache size and minimum free drive space. |
+| `clipsDir` | `""` | Custom Game Clips folder (defaults to `Media/Game Clips/`). |
+| `allowSoftwareTranscode` | `false` | Set `true` to enable `libx264` CPU fallback when no GPU encoder is available. |
+| `rescanMinutes` | `10` | Interval between safety-net full library scans. |
 
-See [AGENTS.md](AGENTS.md) for service setup, operating checks, and maintenance. The images above use fictional titles, sample activity, and staged UI sequences.
+See [AGENTS.md](AGENTS.md) for deployment checklists, `systemd` service setup, and operator rules. The screenshots and GIFs above use fictional sample titles and staged UI captures.

@@ -133,6 +133,7 @@ button:enabled:active, .host-nav a:active { opacity: .78 }
   .topbar .search { width: 100%; min-width: 0; margin-left: auto }
   .hero.small { padding-top: calc(var(--safe-top) + 120px) }
   .hero-content { max-width: 90% }
+  .hero:not(.small) + .rows { margin-top: 0 }
   .film-strip { bottom: 8%; right: auto; left: var(--pad) }
 }
 @media (max-width: 640px) {
@@ -148,5 +149,4 @@ button:enabled:active, .host-nav a:active { opacity: .78 }
   .top-actions { gap: 4px }
   .film-strip { bottom: 32px }
   .hero-bg { object-position: 65% 20% }
-  .hero:not(.small) + .rows { margin-top: 0 }
 }

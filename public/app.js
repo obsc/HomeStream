@@ -153,7 +153,7 @@
     const from = dir > 0 ? sc.scrollLeft + sc.clientWidth : sc.scrollLeft - sc.clientWidth * 1.5;
     const to = dir > 0 ? sc.scrollLeft + sc.clientWidth * 2.5 : sc.scrollLeft;
     for (const img of sc.querySelectorAll('img[loading="lazy"]')) {
-      const card = img.parentElement;
+      const card = img.closest('.card') || img.parentElement;
       if (card.offsetLeft + card.offsetWidth > from && card.offsetLeft < to) img.loading = 'eager';
     }
   }
@@ -402,18 +402,18 @@
     for (const img of rowsEl.querySelectorAll('.card img')) {
       const replaceBroken = () => {
         img.classList.remove('waiting');
-        const card = img.closest('.card.poster');
+        const card = img.closest('.card');
         const it = card && state.byKey.get(card.dataset.key);
         if (!it || !img.parentNode) return;
         const tpl = document.createElement('template');
-        tpl.innerHTML = fallbackArt(it);
+        tpl.innerHTML = fallbackArt(it, card.classList.contains('wide'));
         img.replaceWith(tpl.content.firstElementChild);
       };
       if (img.complete) {
         if (img.naturalWidth === 0) replaceBroken();
         continue;
       }
-      img.classList.add('waiting');
+      if (img.loading !== 'lazy') img.classList.add('waiting');
       img.onload = () => img.classList.remove('waiting');
       img.onerror = replaceBroken;
     }
@@ -448,6 +448,7 @@
     state.detailsKey = key; state.detailsSeason = season;
     let it;
     try { it = await prefetchItem(key); } catch (e) { toast(e.message); return false; }
+    if (state.detailsKey !== key) return false;
     const sheet = $('#sheet');
     const playLabel = it.resume ? (it.resume.next ? `Play ${it.resume.label.replace('Next: ', '')}` : `Resume${it.resume.label ? ` ${it.resume.label}` : ''}`) : 'Play';
     const remaining = it.resume && it.resume.position && it.resume.duration ? ` <small>${fmtTime(it.resume.duration - it.resume.position)} left</small>` : '';
@@ -583,7 +584,7 @@
 
   // ------------------------------------------------------------ player
   const video = $('#video');
-  const P = { fileId: null, plan: null, offset: 0, item: null, hls: null, airplay: false, saveTimer: null, nextTimer: null, retried: false, audio: undefined, noDirect: new Set(), noHlsJs: new Set(), noWhole: new Set(), gotMeta: false, start: 0, skipDismissed: new Set(), skipActive: null };
+  const P = { fileId: null, plan: null, planGen: 0, offset: 0, item: null, hls: null, airplay: false, saveTimer: null, nextTimer: null, retried: false, audio: undefined, noDirect: new Set(), noHlsJs: new Set(), noWhole: new Set(), gotMeta: false, start: 0, skipDismissed: new Set(), skipActive: null };
 
   function currentPosition() { return (P.offset || 0) + (video.currentTime || 0); }
 
@@ -636,6 +637,7 @@
   }
 
   async function loadPlan(start) {
+    const gen = ++P.planGen;
     const caps = P.airplay ? AIRPLAY_CAPS : CAPS;
     const qs = new URLSearchParams({ ...capsQuery(caps), start: Math.floor(start || 0) });
     if (P.audio !== undefined) qs.set('audio', P.audio);
@@ -650,12 +652,20 @@
     P.start = start || 0;
     const hdrs = WP.token && WP.info && WP.info.mine ? { headers: { 'X-Party-Token': WP.token } } : undefined;
     let plan;
-    try { plan = await api(`/api/play/${P.fileId}?${qs}`, hdrs); } catch (e) { showMsg(`Couldn’t play this file.<br><small>${esc(e.message)}</small>`); return; }
+    try { plan = await api(`/api/play/${P.fileId}?${qs}`, hdrs); } catch (e) {
+      if (P.planGen !== gen || $('#player').hidden) return;
+      showMsg(`Couldn’t play this file.<br><small>${esc(e.message)}</small>`); return;
+    }
+    if (P.planGen !== gen || $('#player').hidden) {
+      const m = plan && plan.url && plan.url.match(/\/live\/([^/]+)\//);
+      if (m) post('/api/stop', { sid: m[1] }).catch(() => {});
+      return;
+    }
     stopLiveSession();
     P.plan = plan;
     scrub.hidden = !(plan.duration > 1);
     slider.max = Math.max(1, Math.ceil(plan.duration || 0) - 1);
-    slider.value = 0;
+    slider.value = Math.max(0, Math.min(+slider.max, Math.round(start || 0)));
     hidePreview();
     P.offset = plan.offset || 0;
     P.t0 = Date.now();
@@ -899,6 +909,7 @@
   async function closePlayer(fromHistory) {
     if ($('#player').hidden || P.closing) return;
     P.closing = true;
+    P.planGen++;
     const key = (P.item && P.item.key) || state.detailsKey;
     const underneath = !$('#modal').hidden && state.detailsKey === key; // the page you started from is still open
     const keepScroll = underneath ? $('#modal').scrollTop : 0;
@@ -1570,21 +1581,25 @@
   // auto-hide the top bar while playing (docked Watch Party chat lives outside #player-stage so typing in chat won't wake it)
   let idleTimer = null;
   const scrub = $('#scrub'), slider = $('input', scrub), tip = $('#scrub-tip');
-  let dragging = false, requested = '', previewTimer;
+  let dragging = false, requested = '', previewTimer, releaseTimer;
   function hidePreview() {
     clearTimeout(previewTimer);
+    clearTimeout(releaseTimer);
     requested = '';
     dragging = false;
     tip.hidden = true;
     $('img', tip).hidden = true;
   }
   function previewAt(seconds) {
-    const t = Math.round(seconds);
+    if (!P.fileId || !Number.isFinite(seconds)) return;
+    const max = Math.max(1, +slider.max || 1);
+    const t = Math.max(0, Math.min(max, Math.round(seconds)));
     const width = slider.clientWidth;
+    if (!width) return;
     const stamp = new Date(t * 1000).toISOString().slice(t >= 3600 ? 11 : 14, 19);
     tip.hidden = false;
     $('output', tip).textContent = stamp;
-    tip.style.left = Math.max(100, Math.min(width - 100, width * t / slider.max)) + 'px';
+    tip.style.left = Math.max(100, Math.min(width - 100, width * t / max)) + 'px';
     const url = '/api/preview/' + encodeURIComponent(P.fileId) + '?at=' + (t - t % 5);
     if (requested === url) return;
     requested = url;
@@ -1601,16 +1616,18 @@
       img.src = url;
     }, 85);
   }
-  slider.onpointerdown = () => { dragging = true; previewAt(+slider.value); };
+  slider.onpointerdown = () => { clearTimeout(releaseTimer); dragging = true; previewAt(+slider.value); };
   slider.onpointermove = e => {
     if (dragging) return;
     const bounds = slider.getBoundingClientRect();
+    if (!bounds.width) return;
     previewAt(slider.max * Math.max(0, Math.min(1, (e.clientX - bounds.left) / bounds.width)));
   };
-  slider.oninput = () => previewAt(+slider.value);
-  slider.onchange = () => { seekTo(+slider.value); hidePreview(); };
+  slider.oninput = () => { clearTimeout(releaseTimer); dragging = true; previewAt(+slider.value); };
+  slider.onchange = () => { const target = +slider.value; hidePreview(); seekTo(target); };
   slider.onpointerleave = () => { if (!dragging) hidePreview(); };
-  slider.onpointerup = slider.onpointercancel = slider.onblur = hidePreview;
+  slider.onpointerup = () => { clearTimeout(releaseTimer); releaseTimer = setTimeout(hidePreview, 120); };
+  slider.onpointercancel = slider.onblur = hidePreview;
   video.addEventListener('timeupdate', () => { if (!dragging) slider.value = currentPosition(); });
   function canIdle() {
     return !video.paused && !dragging && $('#audio-menu').hidden && $('#subs-menu').hidden && !(WP.quickPicker && WP.quickPicker.isOpen());
@@ -1644,8 +1661,8 @@
     if (e.key === 'Escape' && !document.fullscreenElement) { closePlayer(); return; }
     if (e.target && (/^(INPUT|TEXTAREA|SELECT|BUTTON|A)$/.test(e.target.tagName) || e.target.isContentEditable)) return;
     if (e.key === ' ') { e.preventDefault(); video.paused ? video.play() : video.pause(); }
-    if (e.key === 'ArrowRight') video.currentTime += 10;
-    if (e.key === 'ArrowLeft') video.currentTime -= 10;
+    if (e.key === 'ArrowRight') seekTo(currentPosition() + 10);
+    if (e.key === 'ArrowLeft') seekTo(Math.max(0, currentPosition() - 10));
     if (e.key === 'f' || e.key === 'F') toggleFullscreen();
     if ((e.key === 's' || e.key === 'S') && P.skipActive && P.skipActive.kind !== 'next') doSkip(P.skipActive);
   });
@@ -1845,7 +1862,12 @@
     SH.timer = setInterval(async () => {
       if ($('#modal').hidden || !$('#sheet .share')) { clearInterval(SH.timer); return; }
       if (document.activeElement && document.activeElement.matches('#sheet input, #sheet select, #sheet textarea')) return; // not while typing
-      try { SH.view = await api('/api/admin/sharing'); renderSharing(); } catch { /* try again */ }
+      const cur = SH.view && SH.view.settings;
+      if (cur && (($('#sh-domain') && $('#sh-domain').value !== (cur.domain || '')) || ($('#sh-token') && $('#sh-token').value) || ($('#sh-name') && $('#sh-name').value))) return;
+      try {
+        const next = await api('/api/admin/sharing');
+        if (JSON.stringify(next) !== JSON.stringify(SH.view)) { SH.view = next; renderSharing(); }
+      } catch { /* try again */ }
     }, 3000);
   }
 
@@ -2241,8 +2263,9 @@
         ${outside ? '' : `<label class="wp-field">Your name in the chat <input id="wp-name" maxlength="24" value="${esc(store.get('hs.party.name') || '')}" autocomplete="nickname" spellcheck="false"></label>`}
         <button class="btn btn-play" id="wp-start">Start a Watch Party</button>`;
       $('#wp-start').onclick = async () => {
-        const name = outside ? partyName() : $('#wp-name').value.trim();
-        if (!name) { $('#wp-name').focus(); return; }
+        const nameEl = $('#wp-name');
+        const name = outside ? partyName() : (nameEl ? nameEl.value.trim() : '');
+        if (!name) { if (nameEl) nameEl.focus(); return; }
         if (!outside) store.set('hs.party.name', name);
         $('#wp-start').disabled = true;
         try {
@@ -2251,6 +2274,7 @@
         } catch (e) { toast(e.message); }
         await loadParty().catch(() => {});
         if (WP.info && WP.info.mine) { WP.lastSig = ''; renderParty(); }
+        else { const b = $('#wp-start'); if (b) b.disabled = false; }
       };
     } else if (!i.mine) {
       box.innerHTML = `<h2>Active Watch Party</h2><p class="hint">${esc(i.host)} is hosting${i.hasContent ? `: ${esc(i.title)}${i.sub ? ` · ${esc(i.sub)}` : ''}` : ' (waiting room)'}. ${i.watching} watching.</p>

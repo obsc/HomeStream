@@ -28,13 +28,22 @@ test('parseMediaPath strips redundant same-season suffix and handles numbered se
   assert.equal(movie.type, 'movie');
   assert.equal(movie.title, '2001 A Space Odyssey');
   assert.equal(movie.year, 1968);
+
+  const sequel = parse.parseMediaPath(path.join(root, 'Movies', 'Dune - 2 (2024).mkv'), root);
+  assert.equal(sequel.type, 'movie');
+  assert.equal(sequel.year, 2024);
+
+  const sw = parse.parseMediaPath(path.join(root, 'Movies', 'Star Wars - Episode 4 (1977).mkv'), root);
+  assert.equal(sw.type, 'movie');
+  assert.equal(sw.year, 1977);
 });
 
-test('tmdb.pickResult guards unrelated hits and respects years on remakes', () => {
-  const unrelated = [
+test('tmdb.pickResult guards unrelated hits (even same year) and respects years on remakes', () => {
+  const unrelatedSameYear = [
     { id: 1, title: 'Completely Different Film', original_title: 'Completely Different Film', release_date: '2024-05-01', vote_count: 5000 },
   ];
-  assert.equal(tmdb.pickResult(unrelated, 'Obscure Indie Short', 2019, 'release_date', false), null);
+  assert.equal(tmdb.pickResult(unrelatedSameYear, 'Obscure Indie Short', 2024, 'release_date', false), null);
+  assert.equal(tmdb.pickResult(unrelatedSameYear, 'Obscure Indie Short', 2019, 'release_date', false), null);
 
   const remakes = [
     { id: 10, title: 'Dune', original_title: 'Dune', release_date: '2021-10-22', vote_count: 12000 },

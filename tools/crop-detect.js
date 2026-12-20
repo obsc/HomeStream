@@ -11,8 +11,8 @@
 const fs = require('fs');
 const path = require('path');
 const { spawnSync } = require('child_process');
-const ROOT = path.join(__dirname, '..');
-const DATA = path.join(ROOT, 'data');
+const cfg = require('../lib/config').load();
+const DATA = cfg.dataDir;
 const OUT = path.join(DATA, 'crop.json');
 const db = JSON.parse(fs.readFileSync(path.join(DATA, 'library.json'), 'utf8'));
 const arg = (k) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : null; };
@@ -24,7 +24,7 @@ const playing = () => { try { return Date.now() - fs.statSync(path.join(DATA, 'p
 
 /** The picture's rows in one frame at `at` seconds: [y, h] from ffmpeg's cropdetect, or null for a frame too dark to tell. */
 function rows(file, at, H) {
-  const r = spawnSync('ffmpeg', ['-hide_banner', '-nostdin', '-skip_frame', 'nokey', '-ss', at.toFixed(1), '-i', file, '-frames:v', '3',
+  const r = spawnSync(cfg.ffmpegPath || 'ffmpeg', ['-hide_banner', '-nostdin', '-skip_frame', 'nokey', '-ss', at.toFixed(1), '-i', file, '-frames:v', '3',
     '-vf', 'cropdetect=limit=0.1:round=2:reset=0:skip=0', '-an', '-sn', '-f', 'null', '-'], { stdio: ['ignore', 'ignore', 'pipe'], timeout: 60e3 });
   const txt = String(r.stderr || '');
   const all = [...txt.matchAll(/crop=(\d+):(\d+):(\d+):(\d+)/g)];

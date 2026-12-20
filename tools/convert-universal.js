@@ -408,7 +408,7 @@ async function main() {
     const streams = raw.streams || [];
     const subs = streams.filter((s) => s.codec_type === 'subtitle');
     const attachments = streams.filter((s) => s.codec_type === 'attachment');
-    const keepSubs = subs.length > 0 && !(opts.maxSeconds > 0 && attachments.length === 0 && false);
+    const keepSubs = subs.length > 0;
     const target = planTarget(f, enc);
     const prefAudio = f.probe.audio.length > 1 ? audio.preferred(f.probe, audio.originOf(libStub, f)) : 0;
     const { args: aArgs, expect: expectAudio } = buildAudioArgs(f.probe, prefAudio);
@@ -489,7 +489,7 @@ async function main() {
     // Preserve saved watch progress if the original file had any (wait briefly for Home Stream watcher to register newId).
     const oldProg = progressMap[f.id];
     if (oldProg && oldProg.position > 0 && !oldProg.finished) {
-      setTimeout(() => postProgress(newId, oldProg.position, vfy.probe.duration || oldProg.duration), 12e3).unref();
+      setTimeout(() => postProgress(newId, oldProg.position, vfy.probe.duration || oldProg.duration), 12e3);
     }
 
     const diff = f.size - outTotal;

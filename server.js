@@ -23,11 +23,12 @@ const { SubFetch } = require('./lib/subfetch');
 const { Dropped } = require('./lib/dropped');
 const { Timing } = require('./lib/timing');
 const { Checks } = require('./lib/check');
-const { arriving, held } = require('./lib/arriving');
+const { init: initArriving, arriving, held } = require('./lib/arriving');
 const { WebpCache } = require('./lib/webp');
 const chapters = require('./lib/chapters');
 
 const cfg = config.load();
+initArriving(cfg);
 const clips = new Clips(cfg);
 const preview = require('./lib/previews').previews(cfg.ffmpegPath);
 const control = new (require('./lib/control').Control)();
@@ -197,9 +198,23 @@ function stampedHtml(file, pairs, extra = null) {
   return out;
 }
 
-// Static app files compressed once per version (path + size + time), asynchronously, kept in memory.
+// Static app files compressed once per version (path + size + time), asynchronously, bounded in memory.
 const zipped = new Map();
 const zipPending = new Map();
+const ZIP_MAX_BYTES = 16 * 1024 * 1024;
+const ZIP_MAX_ENTRIES = 64;
+let zipBytes = 0;
+function zipSet(key, val) {
+  const prev = zipped.get(key);
+  if (prev) { zipBytes -= prev.buf.length; zipped.delete(key); }
+  while ((zipped.size >= ZIP_MAX_ENTRIES || zipBytes + val.buf.length > ZIP_MAX_BYTES) && zipped.size) {
+    const [ok, ov] = zipped.entries().next().value;
+    zipped.delete(ok);
+    zipBytes -= ov.buf.length;
+  }
+  zipped.set(key, val);
+  zipBytes += val.buf.length;
+}
 function compressAsync(buf, enc) {
   return new Promise((resolve, reject) => {
     if (enc === 'br') zlib.brotliCompress(buf, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 6, [zlib.constants.BROTLI_PARAM_SIZE_HINT]: buf.length } }, (e, out) => (e ? reject(e) : resolve(out)));
@@ -209,11 +224,14 @@ function compressAsync(buf, enc) {
 function zippedFile(file, st, enc) {
   const key = `${enc}:${file}`;
   const z = zipped.get(key);
-  if (z && z.size === st.size && z.mtime === st.mtimeMs) return Promise.resolve(z.buf);
+  if (z && z.size === st.size && z.mtime === st.mtimeMs) {
+    zipped.delete(key); zipped.set(key, z);
+    return Promise.resolve(z.buf);
+  }
   const pKey = `${key}:${st.size}:${st.mtimeMs}`;
   if (!zipPending.has(pKey)) {
     const p = fs.promises.readFile(file).then((raw) => compressAsync(raw, enc)).then((buf) => {
-      zipped.set(key, { size: st.size, mtime: st.mtimeMs, buf });
+      zipSet(key, { size: st.size, mtime: st.mtimeMs, buf });
       return buf;
     }).finally(() => zipPending.delete(pKey));
     zipPending.set(pKey, p);
@@ -322,8 +340,14 @@ function trackTitle(t) {
   return audio.isAdvertTitle(v) ? null : v;
 }
 
-// Subtitle file-name tags: ".chs"/".cht" (and full names used in torrent Subs/ folders like "2_English.srt", "kor.srt").
-const LANG_ALIAS = { chs: 'zh-Hans', cht: 'zh-Hant', sc: 'zh-Hans', tc: 'zh-Hant', english: 'en', korean: 'ko', chinese: 'zh', simplified: 'zh-Hans', traditional: 'zh-Hant' };
+// Subtitle file-name tags: ".chs"/".cht" and full names used in Subs/ folders (e.g. "2_English.srt", "Spanish.srt").
+const LANG_ALIAS = {
+  chs: 'zh-Hans', cht: 'zh-Hant', sc: 'zh-Hans', tc: 'zh-Hant', simplified: 'zh-Hans', traditional: 'zh-Hant',
+  english: 'en', chinese: 'zh', korean: 'ko', japanese: 'ja', spanish: 'es', french: 'fr', german: 'de',
+  italian: 'it', portuguese: 'pt', russian: 'ru', dutch: 'nl', polish: 'pl', swedish: 'sv', turkish: 'tr',
+  arabic: 'ar', hindi: 'hi', thai: 'th', vietnamese: 'vi', indonesian: 'id', czech: 'cs', danish: 'da',
+  finnish: 'fi', norwegian: 'no', greek: 'el', hebrew: 'he', hungarian: 'hu', romanian: 'ro', ukrainian: 'uk',
+};
 function isLangTag(t) {
   if (LANG_ALIAS[t]) return true;
   if (!/^[a-z]{2,3}(-[a-z0-9]{2,8})*$/.test(t) || ['sdh', 'cc', 'und'].includes(t)) return false;
@@ -359,10 +383,15 @@ function episodesOf(item, files) {
     .sort((a, b) => seasonOrder(a.parsed.season) - seasonOrder(b.parsed.season) || a.parsed.episode - b.parsed.episode);
 }
 
-function resumeFromPrepared(type, best, eps, progressOf) {
+function resumeFromPrepared(type, best, eps, progressOf, movieFiles) {
   if (type === 'movie') {
-    const p = progressOf(best.id);
-    if (p && !p.finished && p.position > 60) return { fileId: best.id, position: p.position, duration: p.duration, updatedAt: p.updatedAt };
+    const list = movieFiles && movieFiles.length ? movieFiles : [best];
+    let pick = null; let pickFile = null;
+    for (const f of list) {
+      const p = progressOf(f.id);
+      if (p && !p.finished && p.position > 60 && (!pick || p.updatedAt > pick.updatedAt)) { pick = p; pickFile = f; }
+    }
+    if (pick && pickFile) return { fileId: pickFile.id, position: pick.position, duration: pick.duration, updatedAt: pick.updatedAt };
     return null;
   }
   let last = null; let lastIdx = -1;
@@ -419,16 +448,11 @@ function summary(item, P = progressOf) {
   const b = baseSummary(item, files);
   if (!b) return null;
   const { _best, ...rest } = b;
-  return { ...rest, resume: resumeFromPrepared(item.type, _best, item.type === 'movie' ? null : episodesOf(item, files), P) };
+  return { ...rest, resume: resumeFromPrepared(item.type, _best, item.type === 'movie' ? null : episodesOf(item, files), P, item.type === 'movie' ? files : null) };
 }
 
-// Home screen: what you're partway through, then one row per category, highest TMDB rating first (Kong, Dec 13; unrated
-// titles last, newest first among equals), MCU last (Kong, Dec 13:
-// after Anime; MCU titles are in their Movies / TV Shows row too). The MCU tab's own rows (Chronological Order, Release
-// Order, All MCU A–Z; see lib/mcu.js) come after those, marked group "MCU": the apps show them only in the MCU tab.
-// Each category's tab also starts with a Critically Acclaimed row (Kong, Dec 13: 8.5+ only, highest first), judged by the
-// rating as the apps show it (one decimal), with enough votes that a handful of fans can't put a title there. The apps
-// leave out rows with a group on the home screen.
+// Home screen: Continue Watching, Critically Acclaimed, then Movies, TV Shows, and Anime sorted by TMDB rating.
+// Category tabs also show their own Critically Acclaimed (8.5+ with >= 50 votes) and Animated rows.
 const CATEGORIES = [['movie', 'Movies'], ['show', 'TV Shows'], ['anime', 'Anime']];
 const ACCLAIMED_MIN = 8.5;
 const ACCLAIMED_VOTES = 50;
@@ -437,8 +461,6 @@ function buildStaticRows(items) {
   const add = (title, list, extra) => { if (list.length) rows.push({ title, keys: list.map((x) => x.key), ...extra }); };
   const byRating = (a, b) => (b.score || 0) - (a.score || 0) || b.addedAt - a.addedAt;
   const acclaimed = (x) => x.score >= ACCLAIMED_MIN && x.votes >= ACCLAIMED_VOTES;
-  // Home's own Critically Acclaimed row (Kong, Dec 14): the highest rated across the whole library, right after
-  // Continue Watching. No group, so the apps show it on Home only; category 'all' matches no tab.
   add('Critically Acclaimed', items.filter(acclaimed).sort(byRating), { kind: 'acclaimed', category: 'all' });
   for (const [category, title] of CATEGORIES) {
     const mine = items.filter((x) => x.category === category).sort(byRating);
@@ -449,8 +471,19 @@ function buildStaticRows(items) {
   return rows;
 }
 
-// Watch progress: your own when at home or signed in as yourself; a guest's own otherwise.
-const progressFor = (ctx) => (watchKey(ctx) ? (id) => remote.progressOf(watchKey(ctx), id) : progressOf);
+// Watch progress: default Home profile uses lib.progress; other household profiles and outside users use remote.progress
+// (falling back through lib.movedFrom so progress survives MKV replacement or folder moves).
+const progressFor = (ctx) => {
+  const wk = watchKey(ctx);
+  if (!wk) return progressOf;
+  return (id) => {
+    const cur = remote.progressOf(wk, id);
+    if (cur) return cur;
+    const olds = lib.movedFrom(id);
+    if (olds) for (const old of olds) { const p = remote.progressOf(wk, old); if (p) return p; }
+    return null;
+  };
+};
 
 // Cached library view: static item summaries and category/MCU rows rebuild only when lib.version changes;
 // per-user items+rows JSON rebuilds only when that user's watch progress changes; full response + ETag + compressed
@@ -492,7 +525,7 @@ function libraryBase() {
     if (!b) continue;
     const { _best, ...pub } = b;
     staticItems.push(pub);
-    entries.push({ key: it.key, type: it.type, pub: compactLibraryItem(pub), best: _best, eps: it.type === 'movie' ? null : episodesOf(it, files) });
+    entries.push({ key: it.key, type: it.type, pub: compactLibraryItem(pub), best: _best, files: it.type === 'movie' ? files : null, eps: it.type === 'movie' ? null : episodesOf(it, files) });
   }
   const staticRows = buildStaticRows(staticItems);
   libBaseCache = { v: lib.version, entries, staticRows };
@@ -515,7 +548,7 @@ function libraryItemsRows(ctx) {
   const cont = [];
   for (let i = 0; i < base.entries.length; i++) {
     const e = base.entries[i];
-    const resume = activeKeys.has(e.key) ? resumeFromPrepared(e.type, e.best, e.eps, P) : null;
+    const resume = activeKeys.has(e.key) ? resumeFromPrepared(e.type, e.best, e.eps, P, e.files) : null;
     const item = resume ? { ...e.pub, resume } : e.pub;
     items[i] = item;
     if (resume) cont.push(item);
@@ -540,7 +573,7 @@ function serveLibrary(req, res, ctx = HOME) {
     person.id === (ctx.profile || '') ? { ...person, titles } : person);
   me.profile = ctx.profile || '';
   const tail = `,"status":${JSON.stringify(status)},"me":${JSON.stringify(me)}`;
-  const rKey = ctx.remote ? `r:${ctx.user}:${ctx.role}` : me.clips ? 'host-pc' : 'home';
+  const rKey = `${ctx.remote ? `r:${ctx.user}:${ctx.role}` : me.clips ? 'host-pc' : 'home'}:${ctx.profile || ''}`;
   let entry = libRespCache.get(rKey);
   if (!entry || entry.sig !== ir.sig || entry.tail !== tail) {
     const body = Buffer.from(`{${ir.json}${tail}}`);
@@ -830,13 +863,14 @@ function shiftVtt(text, offset) {
   }).filter(Boolean).join('\n\n') + '\n';
 }
 
-/** The language a subtitle track is in, as a short code ('en', 'zh', 'es', ...), or '' when it isn't known. */
+/** The language a subtitle track is in, as a 2-letter ISO code ('en', 'zh', 'es', ...), or '' when unknown. */
 function subBase(t) {
   const l = String(t.lang || '').toLowerCase().split(/[-_]/)[0];
   if (/^(zh|chi|zho|cmn|yue|chs|cht)$/.test(l) || /chinese|中文|简体|繁體|繁体/i.test(t.label || '')) return 'zh';
   if (/^(en|eng|enm)$/.test(l) || ((!l || l === 'und') && /\benglish\b/i.test(t.label || ''))) return 'en';
   if (/^(ko|kor)$/.test(l)) return 'ko';
-  return l && l !== 'und' && l !== 'zxx' ? l : '';
+  if (!l || l === 'und' || l === 'zxx') return '';
+  return audio.langCode(l) || l;
 }
 /** Filter the subtitle menu to the languages in config "subtitleLanguages" (default "all" shows every track).
  *  A video that has none of the configured languages still shows whatever tracks it has. */
@@ -897,22 +931,15 @@ function placeInFilm(text, bars) {
     return lines.join('\n');
   }).join('\n\n');
 }
-let subsChoice = { checked: 0, at: 0, v: {}, empty: true };
-function choiceFor(f) {
-  loadTimedJson(subsChoice, path.join(cfg.dataDir, 'subs-choice.json'));
-  return byFile(subsChoice.v, f, subsChoice.empty) || {};
-}
-function oneTrackPerLanguage(list, f) {
+function oneTrackPerLanguage(list) {
   const groups = new Map();
   for (const t of list) { const b = subBase(t); if (b) { if (!groups.has(b)) groups.set(b, []); groups.get(b).push(t); } }
   const keep = new Set(list.filter((t) => !subBase(t)));
-  const named = choiceFor(f);
   for (const [b, ts] of groups) {
     const k = (t) => t.kind || {};
     const score = (t) => (k(t).forced ? -100 : 0) + (k(t).extra ? -50 : 0) + (b === 'zh' && /hant|traditional|繁/i.test(`${t.lang} ${t.label}`) ? -20 : 0)
       + (k(t).picture ? -10 : k(t).ext != null ? 0 : 5) + (k(t).sdh ? -2 : 0);
-    const want = named[b];
-    const best = ts.find((t) => k(t).yours) || (want && ts.find((t) => (k(t).ext != null ? `ext:${k(t).ext}` : k(t).name) === want)) || ts.reduce((a, t) => (score(t) > score(a) ? t : a));
+    const best = ts.find((t) => k(t).yours) || ts.reduce((a, t) => (score(t) > score(a) ? t : a));
     keep.add(best);
     const forced = ts.find((t) => t !== best && k(t).forced && k(t).name && k(best).name && !k(best).forced);
     if (forced) best.src += `?with=${encodeURIComponent(k(forced).name)}`;
@@ -961,10 +988,10 @@ function subtitleList(f, directMp4) {
       kind: { ext: i, yours: s.yours, forced: /forced/i.test(s.label), sdh: /sdh/i.test(s.label) } });
   });
   shownLanguagesOnly(out);
-  oneTrackPerLanguage(out, f);
+  oneTrackPerLanguage(out);
   for (const t of out) delete t.kind;
-  // Kong (Dec 8 2026): "can we just name it "English"". One track per language, named by the language alone.
-  for (const t of out) { const b = subBase(t); if (b === 'en') t.label = 'English'; else if (b === 'zh') t.label = 'Chinese'; else if (b === 'ko') t.label = 'Korean'; }
+  // One track per language, named cleanly by its language.
+  for (const t of out) { const b = subBase(t); const n = b && langName(b); if (n) t.label = n; }
   // Tracks named alike (a Blu-ray's two "Chinese" tracks) get numbers, so the menu tells them apart.
   const named = {}; const nth = {};
   for (const t of out) named[t.label] = (named[t.label] || 0) + 1;
@@ -1307,8 +1334,8 @@ async function handle(req, res, ctx = HOME) { // eslint-disable-line complexity
     if (ctx.guest) return send(res, 404, { error: 'unknown api' });
     if (b === 'item' && c && parts[3] === 'rematch' && req.method === 'POST') {
       if (!Remote.homePage(req) || !/^application\/json\b/i.test(req.headers['content-type'] || '')) return send(res, 403, { error: 'Not allowed' });
-      const body = await readBody(req);
-      if (!body.title) return send(res, 400, { error: 'title required' });
+      const body = await readBody(req).catch(() => null);
+      if (!body || !body.title) return send(res, 400, { error: 'title required' });
       const key = await lib.rematch(c, String(body.title), Number(body.year) || null, body.type);
       return send(res, 200, { key });
     }
@@ -1320,7 +1347,8 @@ async function handle(req, res, ctx = HOME) { // eslint-disable-line complexity
     }
     if (b === 'progress' && req.method === 'POST') {
       if (!ctx.remote && !lanPostAllowed(req)) return send(res, 403, { error: 'Not allowed' });
-      const body = await readBody(req);
+      const body = await readBody(req).catch(() => null);
+      if (!body) return send(res, 400, { error: 'Invalid request' });
       if (!profiles.resolve(ctx, q.profile)) return send(res, 409, { error: 'Profile removed' });
       const isGuestUser = !!watchKey(ctx);
       if (body.clear) {
@@ -1343,7 +1371,8 @@ async function handle(req, res, ctx = HOME) { // eslint-disable-line complexity
     }
     if (b === 'stop' && req.method === 'POST') {
       if (!ctx.remote && !lanPostAllowed(req)) return send(res, 403, { error: 'Not allowed' });
-      const body = await readBody(req);
+      const body = await readBody(req).catch(() => null);
+      if (!body) return send(res, 400, { error: 'Invalid request' });
       const sid = body.sid ? String(body.sid) : '';
       if (sid && (!ctx.remote || remote.ownsLive(ctx, sid)) && !(party && party.liveInUse(sid))) jobs.stopLive(sid);
       return send(res, 200, { ok: true });
@@ -1393,7 +1422,8 @@ async function handle(req, res, ctx = HOME) { // eslint-disable-line complexity
     const f = lib.file(b);
     return f ? serveFile(req, res, f.path) : send(res, 404, 'Not found');
   }
-  if (a === 'prep' && b && c && SAFE_NAME.test(c) && SAFE_NAME.test(b)) {
+  if (a === 'prep') {
+    if (!b || !c || !SAFE_NAME.test(b) || !/^(index\.m3u8|init\.mp4|seg\d+\.m4s)$/.test(c)) return send(res, 404, 'Not found');
     const file = path.join(jobs.prepDir(b), c);
     if (!underDir(jobs.prepRoot, file)) return send(res, 404, 'Not found');
     if (c.endsWith('.m3u8')) return servePlaylist(req, res, file);
@@ -1435,14 +1465,14 @@ async function handle(req, res, ctx = HOME) { // eslint-disable-line complexity
     const file = styled.fontPath(b);
     return file ? serveFile(req, res, file, { cache: 'public, max-age=31536000, immutable' }) : send(res, 404, 'Not found');
   }
-  if (a === 'subs' && b && c && SAFE_NAME.test(b) && SAFE_NAME.test(c)) {
+  if (a === 'subs' && b && c && SAFE_NAME.test(b) && /^m?\d+\.vtt$/.test(c)) {
     let file = path.join(jobs.subsDir(b), c);
     if (!underDir(jobs.subsRoot, file)) return send(res, 404, 'Not found');
     // A player opened before its MKV was replaced by an MP4 asks for the old file's subtitles: they moved.
     const moved = lib.db.moved && lib.db.moved[b] && lib.file(b);
     if (moved && !fs.existsSync(file)) file = path.join(jobs.subsDir(moved.id), moved.sidecar && !c.startsWith('m') ? `m${c}` : c);
     if (!underDir(jobs.subsRoot, file)) return send(res, 404, 'Not found');
-    // An ALL-CAPS English track fixed to sentence case (tools/subs-recase.js), while it is newer than the track it came from.
+    // A timing-corrected or cleaned copy, while it is newer than the track it came from.
     const cased = file.replace(/\.vtt$/, '.cased.vtt');
     let st;
     try { st = await fs.promises.stat(file); } catch { return send(res, 404, 'Not found'); }
@@ -1452,9 +1482,10 @@ async function handle(req, res, ctx = HOME) { // eslint-disable-line complexity
     const etag = `W/"s-${st.size.toString(16)}-${Math.floor(st.mtimeMs).toString(16)}-${q.with || ''}-${q.offset || ''}-${bars ? bars.bottom : 0}"`;
     if (isFresh(req, etag, st.mtimeMs)) { res.writeHead(304, { ETag: etag, 'Cache-Control': 'max-age=600', Vary: 'Accept-Encoding' }); return res.end(); }
     let text; try { text = await fs.promises.readFile(file, 'utf8'); } catch { return send(res, 404, 'Not found'); }
-    if (q.with && SAFE_NAME.test(String(q.with))) { try { text = withForced(text, await fs.promises.readFile(path.join(path.dirname(file), String(q.with)), 'utf8')); } catch { /* no forced track */ } }
+    if (q.with && /^m?\d+\.vtt$/.test(String(q.with))) { try { text = withForced(text, await fs.promises.readFile(path.join(path.dirname(file), String(q.with)), 'utf8')); } catch { /* no forced track */ } }
     return send(res, 200, shiftVtt(placeInFilm(cleanVtt(text), bars), Number(q.offset) || 0), { 'Content-Type': 'text/vtt; charset=utf-8', 'Cache-Control': 'max-age=600', ETag: etag });
   }
+  if (a === 'subs') return send(res, 404, 'Not found');
   if (a === 'extsubs' && b && c) {
     const f = lib.file(b); const s = f && externalSubs(f)[parseInt(c, 10)];
     if (!s) return send(res, 404, 'Not found');
@@ -1462,7 +1493,7 @@ async function handle(req, res, ctx = HOME) { // eslint-disable-line complexity
     const bars = barsOf(f);
     const etag = `W/"e-${st.size.toString(16)}-${Math.floor(st.mtimeMs).toString(16)}-${q.offset || ''}-${bars ? bars.bottom : 0}"`;
     if (isFresh(req, etag, st.mtimeMs)) { res.writeHead(304, { ETag: etag, 'Cache-Control': 'max-age=600', Vary: 'Accept-Encoding' }); return res.end(); }
-    const text = await fs.promises.readFile(s.path, 'utf8');
+    let text; try { text = await fs.promises.readFile(s.path, 'utf8'); } catch { return send(res, 404, 'Not found'); }
     return send(res, 200, shiftVtt(placeInFilm(/\.vtt$/i.test(s.path) ? text : srtToVtt(text), bars), Number(q.offset) || 0), { 'Content-Type': 'text/vtt; charset=utf-8', 'Cache-Control': 'max-age=600', ETag: etag });
   }
   // TMDB pictures ("poster-w500-<TMDB's file name>"): stored in <mediaRoot>/.homestream/images with compact WebP variants
@@ -1730,6 +1761,7 @@ async function main() {
     onPhase1Done: () => warmImages(500),
     onDone: () => warmImages(500),
   });
+  lib.on('id-migrated', (oldId, newId) => { if (remote) remote.migrateProgress(oldId, newId); });
   lib.on('changed', pushLibrary);
   lib.on('changed', () => warmThumbs());
   warmThumbs(3 * 60e3);
@@ -1753,6 +1785,29 @@ async function main() {
     console.log(`  On this PC: http://localhost:${cfg.port}\n`);
     if (!tmdb.enabled()) console.log('  Tip: add a free TMDB API key to config.json to get posters and descriptions.\n');
   });
+  let stopping = false;
+  const stop = () => {
+    if (stopping) return;
+    stopping = true;
+    console.log('\nStopping...');
+    clips.stop();
+    try { lib.flush(); } catch { /* */ }
+    try { if (remote) remote.flush(); } catch { /* */ }
+    const ended = jobs.stopAll();
+    if (subfetch) subfetch.stop();
+    if (dropped) dropped.stop();
+    if (timing) timing.stop();
+    ended.finally(() => process.exit(0));
+  };
+  process.on('SIGINT', stop); process.on('SIGTERM', stop);
+  // Started by the Windows tray app (tools/tray): it asks for a clean stop on stdin, and if the tray app goes away
+  // (its pipe closes) the server stops with it instead of running on with nothing to control it.
+  if (process.env.HOMESTREAM_TRAY === '1') {
+    process.stdin.setEncoding('utf8');
+    process.stdin.on('data', (d) => { if (/\bstop\b/.test(d)) stop(); });
+    process.stdin.on('end', stop);
+    process.stdin.resume();
+  }
   for (const d of cfg.mediaDirs) if (!fs.existsSync(d)) console.error(`  Media folder not found: ${d} (edit config.json)`);
   await jobs.ready;
   await lib.scan('startup');
@@ -1768,23 +1823,12 @@ async function main() {
   }
   // Sharing outside the home (off unless switched on in the Sharing screen)
   remote.start().catch((e) => console.error(`[sharing] ${e.message}`));
-  // Chinese and English subtitles for videos that lack them, found in the background (lib/subfetch.js)
+  // Optional online subtitle search (off by default unless fetchSubtitles: true in config.json)
   subfetch = new SubFetch(cfg, lib, jobs);
   subfetch.start();
   dropped.start(subfetch); // subtitle files you put beside a video yourself
   timing.start();
   setInterval(() => control.sample(jobs, ff.getEncoder()), 10000).unref();
-
-  const stop = () => { console.log('\nStopping...'); clips.stop(); try { lib.flush(); } catch { /* */ } const ended = jobs.stopAll(); if (subfetch) subfetch.stop(); if (dropped) dropped.stop(); if (timing) timing.stop(); ended.finally(() => process.exit(0)); };
-  process.on('SIGINT', stop); process.on('SIGTERM', stop);
-  // Started by the Windows tray app (tools/tray): it asks for a clean stop on stdin, and if the tray app goes away
-  // (its pipe closes) the server stops with it instead of running on with nothing to control it.
-  if (process.env.HOMESTREAM_TRAY === '1') {
-    process.stdin.setEncoding('utf8');
-    process.stdin.on('data', (d) => { if (/\bstop\b/.test(d)) stop(); });
-    process.stdin.on('end', stop);
-    process.stdin.resume();
-  }
 }
 
 main();

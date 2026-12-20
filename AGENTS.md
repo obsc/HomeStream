@@ -61,11 +61,13 @@ Edit `config.json` for the target host (never commit `config.json`):
 ```json
 {
   "mediaDirs": [
-    "E:/HomeStream/Media"
+    "./Media"
   ],
   "port": 8420,
   "tmdbApiKey": "YOUR_FREE_TMDB_V3_API_KEY",
   "language": "en-US",
+  "subtitleLanguages": "all",
+  "fetchSubtitles": false,
   "optimize": "cache",
   "replaceAfterMinutes": 0,
   "cacheDir": "",
@@ -78,10 +80,12 @@ Edit `config.json` for the target host (never commit `config.json`):
 
 | Field | Recommended Value | Description |
 |---|---|---|
-| `mediaDirs` | Array of absolute paths | One or more folders HomeStream watches recursively for video files |
+| `mediaDirs` | Array of paths (default `["./Media"]`) | One or more folders HomeStream watches recursively for video files |
 | `port` | `8420` | Local HTTP port for LAN browsers, phones, and Samsung TVs |
 | `tmdbApiKey` | Free key from `themoviedb.org/settings/api` | Required for posters, backdrops, episode stills, ratings, and descriptions (optional — HomeStream still plays files without it) |
 | `language` | `"en-US"` | Metadata language |
+| `subtitleLanguages` | `"all"` or `["en", "es"]` | Subtitle languages shown in the player menu (`"all"` shows every language) |
+| `fetchSubtitles` | `false` | Opt-in background online subtitle lookup (local sidecar/embedded subtitles always work) |
 | `optimize` | `"cache"` / `"replace"` / `"off"` | `"cache"` builds lossless iPhone-ready MP4 copies in `data/optimized/`; `"replace"` remuxes MKVs to MP4 in place; `"off"` disables background prep (best for low-disk/Pi setups) |
 | `cacheLimitGB` | `300` (or `20` on small drives) | Max disk space for prepared copies before LRU cleanup |
 | `minFreeGB` | `50` | Minimum free space to preserve on disk |
@@ -246,5 +250,5 @@ Update documentation with every change and commit it alongside the change. Keep 
    - `tools/tv/src/tv.js` and `public/tv/tv.js` MUST stay in sync (wrapped IIFE in `public/tv/tv.js`) and MUST NOT use post-Chrome-56 JS (`?.`, `??`, `{...obj}`, `catch {}`, `.padStart()`, `.flat()`, `.replaceAll()`, `async`/`await`, `AbortController`, `ResizeObserver`) or post-Chrome-56 CSS (`gap`, `inset`, `aspect-ratio`, `min()`/`max()`/`clamp()`, space-separated `hsl()`/`rgb()`).
    - `tools/tv/app/boot.js` MUST remain pure ES5 (`var`, `function`, no `const`/`let`/arrows/templates).
    - Keep `GET /api/status` returning `"tmdb"`, `GET /t/<43>/api/status` returning `401 {"login":true}` with `ACAO: *`, `POST /tvlogin` accepting `text/plain` JSON with `ACAO: *`, and `tv.js` synchronously setting `window.HS_TV_LOADED = true`.
-4. **LAN-only admin boundary:** Never expose `/api/admin/*`, `/api/rescan`, `/rematch`, or `diag.html` through `lib/remote.js`.
+4. **LAN/host-only admin boundary:** Never expose `/api/admin/*`, `/api/rescan`, `/rematch`, `/control`, or `/clips` through `lib/remote.js`.
 5. **Verify before finishing:** Always run `node --check` on every edited JS file and test `/api/status`, `/api/library`, `/party`, and `/tv/` live after changes.

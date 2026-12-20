@@ -23,13 +23,13 @@ if not exist config.json copy /y config.example.json config.json >nul
 
 echo.
 set "MEDIA="
-set /p "MEDIA=Media folder to watch [D:\Downloads\Media]: "
-if not defined MEDIA set "MEDIA=D:\Downloads\Media"
+set /p "MEDIA=Media folder to watch [%~dp0Media]: "
+if not defined MEDIA set "MEDIA=%~dp0Media"
 echo.
 echo For posters and descriptions, get a free key at https://www.themoviedb.org/settings/api
 set "TMDB="
 set /p "TMDB=Paste your TMDB API key (or press Enter to skip): "
-powershell -NoProfile -ExecutionPolicy Bypass -Command "$c = Get-Content -Raw 'config.json' | ConvertFrom-Json; $c.mediaDirs = @($env:MEDIA); if ($env:TMDB) { $c.tmdbApiKey = $env:TMDB.Trim() }; $c | ConvertTo-Json -Depth 5 | Set-Content -Encoding UTF8 'config.json'"
+powershell -NoProfile -ExecutionPolicy Bypass -Command "$c = Get-Content -Raw 'config.json' | ConvertFrom-Json; $c.mediaDirs = @($env:MEDIA); if ($env:TMDB) { $c.tmdbApiKey = $env:TMDB.Trim() }; [IO.File]::WriteAllText((Resolve-Path 'config.json').Path, ($c | ConvertTo-Json -Depth 5), (New-Object System.Text.UTF8Encoding $false))"
 
 echo.
 echo Allowing Home Stream through Windows Firewall. Click Yes if Windows asks.

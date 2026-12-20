@@ -16,16 +16,39 @@ const fs = require('fs');
 const path = require('path');
 const S = require('./subs-speech');
 const z = require('./subs-zh');
-const { playing } = require('./translate/llm');
-const { englishOf } = require('./translate/run');
 const { held } = require('../lib/arriving');
-const ROOT = path.join(__dirname, '..'); const DATA = path.join(ROOT, 'data');
+const cfg = require('../lib/config').load();
+const DATA = cfg.dataDir;
+const playing = () => { try { return Date.now() - fs.statSync(path.join(DATA, 'play.log')).mtimeMs < 5 * 60e3; } catch { return false; } };
+function englishOf(f) {
+  const base = path.join(path.dirname(f.path), path.basename(f.path, path.extname(f.path)));
+  const dir = path.join(DATA, 'subs', f.id);
+  const tracks = [...((f.probe && f.probe.subtitles) || []).map((s) => ({ s, name: `${s.index}` })),
+    ...((f.sidecar && f.sidecar.subtitles) || []).map((s) => ({ s, name: `m${s.index}` }))];
+  const cands = [];
+  for (const { s, name } of tracks) {
+    if (!/^(en|eng)$/i.test(String(s.language || ''))) continue;
+    let file = path.join(dir, `${name}.vtt`);
+    if (!fs.existsSync(file)) continue;
+    const cased = file.replace(/\.vtt$/, '.cased.vtt');
+    if (fs.existsSync(cased) && fs.statSync(cased).mtimeMs >= fs.statSync(file).mtimeMs) file = cased;
+    const forced = s.forced || /forced|signs?\b|songs?\b/i.test(String(s.title || ''));
+    const sdh = /sdh|cc\b|hearing/i.test(String(s.title || ''));
+    cands.push({ file, rank: (forced ? 10 : 0) + (sdh ? 1 : 0) });
+  }
+  if (fs.existsSync(`${base}.en.srt`)) cands.push({ file: `${base}.en.srt`, rank: 5 });
+  cands.sort((a, b) => a.rank - b.rank);
+  for (const c of cands) {
+    const cues = z.parseAny(z.decode(fs.readFileSync(c.file)).text).cues.filter((x) => x.text && x.text.trim());
+    if (cues.length >= 50) return { file: c.file, cues };
+  }
+  return null;
+}
 const argv = process.argv.slice(2); const val = (n) => (argv.includes(n) ? argv[argv.indexOf(n) + 1] : '');
 const VIDEO = val('--video-id');
 const RECHECK = !!VIDEO && argv.includes('--recheck');
-const FIX = argv.includes('--fix'); const SAMPLE = Number(val('--sample')) || 0; const LANGS = (val('--lang') || 'ko,zh,en').split(','); const ONLY = val('--only').toLowerCase(); const EACH = argv.includes('--each');
+const FIX = argv.includes('--fix'); const SAMPLE = Number(val('--sample')) || 0; const LANGS = (val('--lang') || '').split(',').filter(Boolean); const ONLY = val('--only').toLowerCase(); const EACH = argv.includes('--each');
 const read = (f, d) => { try { return JSON.parse(fs.readFileSync(f, 'utf8').replace(/^﻿/, '')); } catch { return d; } };
-const cfg = require('../lib/config').load();
 const db = read(path.join(DATA, 'library.json'), { files: {} }); const found = read(path.join(DATA, 'subfetch.json'), { files: {} }).files;
 const STATE = path.join(DATA, 'subs-timing.json'); const state = read(STATE, {});
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -37,15 +60,28 @@ function work() {
   try { translatedText = fs.readFileSync(path.join(DATA, 'subs-translated.txt'), 'utf8'); } catch { /* none yet */ }
   const translated = new Set(translatedText.split('\n').map((l) => (l.split('\t')[1] || '').toLowerCase()).filter(Boolean));
   const out = [];
-  const { isUserFile } = require('../lib/dropped'); // Kong's own files stay as they are
+  const { isUserFile } = require('../lib/dropped'); // user-dropped files are handled by lib/dropped.js
   for (const f of Object.values(db.files)) {
     if (VIDEO && f.id !== VIDEO) continue;
     if (ONLY && EACH && !ONLY.startsWith(f.path.slice(0, -path.extname(f.path).length).toLowerCase())) continue;
     if (held(f.path)) continue;
     if (!f.probe || !f.itemKey || !fs.existsSync(f.path)) continue;
     const base = f.path.slice(0, -path.extname(f.path).length);
-    for (const l of LANGS) {
-      const file = `${base}.${l}.srt`; if (!fs.existsSync(file) || isUserFile(file) || (ONLY && !file.toLowerCase().includes(ONLY))) continue;
+    let sidecars = [];
+    if (LANGS.length) sidecars = LANGS.map((l) => ({ l, file: `${base}.${l}.srt` })).filter((x) => fs.existsSync(x.file));
+    else {
+      const stem = path.basename(base).toLowerCase();
+      try {
+        for (const n of fs.readdirSync(path.dirname(f.path))) {
+          const low = n.toLowerCase();
+          if (!low.startsWith(stem + '.') || !low.endsWith('.srt')) continue;
+          const tag = low.slice(stem.length + 1, -4);
+          if (/^[a-z]{2,3}(-[a-z0-9]{2,8})?$/.test(tag)) sidecars.push({ l: tag.split('-')[0], file: path.join(path.dirname(f.path), n) });
+        }
+      } catch { /* unreadable dir */ }
+    }
+    for (const { l, file } of sidecars) {
+      if (isUserFile(file, DATA) || (ONLY && !file.toLowerCase().includes(ONLY))) continue;
       const ours = translated.has(file.toLowerCase()); const rec = (found[f.id] || {})[l];
       const added = !ours && !!rec && rec.status === 'ok';
       if (!argv.includes('--all') && !EACH && (argv.includes('--translated') ? !ours : ours || !rec || rec.status !== 'ok')) continue;

@@ -1,6 +1,6 @@
 'use strict';
 /*
- * Home Stream for Samsung TVs (Kong's 2018 Q7FN: Tizen 4.0, a Chromium 56 web engine, played with Samsung's AVPlay).
+ * Home Stream for Samsung TVs (Tizen 4.0+ / Chromium 56 web engine, played with Samsung's AVPlay).
  * The app installed on the TV (tools/tv/app) only loads this file and tv.css from the PC, so changes here reach the
  * TV the next time the app opens, without reinstalling. Built into public/tv/tv.js by tools/tv/build.js (esbuild,
  * target chrome56); public/tv/index.html runs the same screens in a desktop browser for testing.
@@ -1039,11 +1039,19 @@ function nudgeSeek(dir) {
   updateBar();
   clearTimeout(seekState.timer);
   const preview = $('#seek-preview');
-  if (preview && !PT.following) {
+  if (preview && !PT.following && P.duration > 0) {
     preview.style.left = clamp(100 * seekState.target / P.duration, 10, 90) + '%';
-    preview.style.display = 'none';
-    preview.onload = () => { if (seekState.target != null) preview.style.display = 'block'; };
-    preview.src = SERVER + '/api/preview/' + encodeURIComponent(P.file.id) + '?at=' + Math.floor(seekState.target);
+    const bucket = Math.floor(seekState.target / 5) * 5;
+    const url = SERVER + '/api/preview/' + encodeURIComponent(P.file.id) + '?at=' + bucket;
+    if (preview._src === url) {
+      if (preview.complete && preview.naturalWidth > 0) preview.style.display = 'block';
+    } else {
+      preview._src = url;
+      preview.style.display = 'none';
+      preview.onload = () => { if (seekState.target != null && preview._src === url) preview.style.display = 'block'; };
+      preview.onerror = () => { if (preview._src === url) preview._src = ''; };
+      preview.src = url;
+    }
   }
   seekState.timer = setTimeout(commitSeek, 900);
 }
@@ -1214,8 +1222,6 @@ function pickSubs(list) {
     if (x) return x.i;
   }
   x = best((y) => y.base === 'en');
-  if (x) return x.i;
-  x = best((y) => y.base === 'zh', 'zh-Hans');
   return x ? x.i : -1;
 }
 function rememberSubs(i) {

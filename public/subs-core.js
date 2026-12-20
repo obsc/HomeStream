@@ -155,9 +155,7 @@
     if (x) return { track: x.t, why: 'chosen before' };
     x = best((y) => y.base === 'en');
     if (x) return { track: x.t, why: 'English' };
-    x = best((y) => y.base === 'zh', 'zh-Hans');
-    if (x) return { track: x.t, why: 'Chinese' };
-    return { why: 'no English or Chinese' };
+    return { why: 'no default track' };
   }
   /** The plain track of one language: full subtitles before forced-only, plain before SDH. list: [{t, ...subInfo}]. */
   function singleOf(list, base) {

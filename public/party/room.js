@@ -977,7 +977,7 @@
     if (r.name) { const nm = document.createElement('span'); nm.className = 'rn'; nm.textContent = r.name; el.appendChild(nm); }
     const rm = () => { if (el.parentNode) el.remove(); };
     el.addEventListener('animationend', rm, { once: true });
-    setTimeout(rm, 3100);
+    setTimeout(rm, 3500);
     layer.appendChild(el);
   }
   function onReactEvent(r) {

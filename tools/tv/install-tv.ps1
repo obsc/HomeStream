@@ -131,7 +131,7 @@ try {
   $out = Run $tizen @('install', '-n', 'HomeStream.wgt', '-s', $serial, '--', $here)
   # `tizen install` can end with exit code 0 even when the TV refused the package: read what it said.
   if ($out -match '(?i)fail' -and $out -notmatch '(?i)installed the package') {
-    if ($out -match '(?i)certificate|signature|author') { throw 'The TV refused the app''s signature. If it already has Home Stream from another PC, run again with -Reinstall. TVs from 2023 on (Tizen 7+) need a Samsung certificate: see README-FOR-CLAUDE.md.' }
+    if ($out -match '(?i)certificate|signature|author') { throw 'The TV refused the app''s signature. If it already has Home Stream from another PC, run again with -Reinstall. TVs from 2023 on (Tizen 7+) need a Samsung certificate: see AGENTS.md.' }
     throw 'The TV refused the install (see the output above).'
   }
   if (-not $NoLaunch) { Run $tizen @('run', '-p', $appId, '-s', $serial) | Out-Null }
