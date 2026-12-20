@@ -348,7 +348,7 @@ function renderHome() {
   root.innerHTML = `
     <div class="billboard"><div class="bb-img"></div><div class="bb-shade"></div>
       <div class="bb-info"><div class="bb-logo"></div><div class="bb-meta"></div><div class="bb-overview"></div></div></div>
-    <div class="topbar"><div class="brand">HOME<b>STREAM</b></div><div class="tabs nav-row">${tabs}${active ? '<div class="tab fx" data-people>' + esc(active.name.slice(0, 10)) + '</div>' : ''}</div></div>
+    <div class="topbar"><div class="brand">HOME<b>STREAM</b></div><div class="tabs nav-row">${tabs}${active ? '<div class="tab tab-profile fx" data-people><img src="' + esc(abs('/' + (active.avatar || 'fox') + '.svg')) + '" alt="' + esc(active.name) + '"></div>' : ''}</div></div>
     <div class="vview home-rows"><div class="vinner" data-anchor="0">${body}</div></div>`;
   wireBrokenPosters(root);
   for (const t of $$('.tab', root)) {

@@ -16,7 +16,7 @@ svg { width: 1em; height: 1em; fill: currentColor; }
 .tv-pick h1 { margin: 34px 0; font-size: 66px; }
 .tv-pick .nav-row { display: flex; justify-content: center; margin: 18px auto; }
 .tv-person { width: 300px; font-size: 32px; font-weight: 600; text-align: center; word-break: break-word; color: #bbbaca; }
-.tv-person b { display: block; margin: 0 auto 22px; width: 188px; height: 188px; border-radius: 42px; background: linear-gradient(145deg,#8167d5,#403377); color: white; font-size: 94px; line-height: 188px; }
+.tv-person b { display: block; margin: 0 auto 22px; width: 188px; height: 188px; border-radius: 42px; overflow: hidden; background: linear-gradient(145deg,#8167d5,#403377); color: white; font-size: 94px; line-height: 188px; }
 .tv-person:nth-child(2) b { background: linear-gradient(145deg,#277e93,#153950); }
 .tv-person:nth-child(3) b { background: linear-gradient(145deg,#ce6747,#7c223d); }
 .tv-person:nth-child(4) b { background: linear-gradient(145deg,#489f8b,#194e49); }
@@ -53,9 +53,11 @@ svg { width: 1em; height: 1em; fill: currentColor; }
   background: linear-gradient(180deg, rgba(0,0,0,.9) 0%, rgba(0,0,0,.72) 60%, rgba(0,0,0,0) 100%); }
 .brand { font-size: 34px; font-weight: 300; letter-spacing: 3px; color: #fff; margin-right: 64px; }
 .brand b { font-weight: 800; color: #e50914; }
-.tabs { display: flex; white-space: nowrap; }
+.tabs { display: flex; align-items: center; flex: 1; white-space: nowrap; }
 .tabs .tab { font-size: 24px; padding: 10px 14px; margin-right: 4px; }
-.tabs [data-people] { max-width: 180px; overflow: hidden; text-overflow: ellipsis; }
+.tabs .tab-profile { margin-left: auto; margin-right: 0; padding: 0; width: 56px; height: 56px; border-radius: 50%; overflow: hidden; }
+.tabs .tab-profile img { width: 100%; height: 100%; display: block; border-radius: 50%; }
+.tabs .tab-profile.focused { background: transparent; border-color: #fff; box-shadow: 0 0 0 3px #fff; transform: scale(1.1); }
 .tab { font-size: 28px; color: #d6d6d6; text-shadow: 0 1px 4px rgba(0,0,0,.7); padding: 10px 24px; margin-right: 10px; border-radius: 30px; border: 3px solid transparent; transition: transform .15s; }
 .tab.current { color: #fff; font-weight: 700; }
 .tab.focused { background: #fff; color: #000; text-shadow: none; transform: scale(1.06); }
