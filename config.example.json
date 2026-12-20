@@ -1,10 +1,12 @@
 {
   "mediaDirs": [
-    "D:/Downloads/Media"
+    "./Media"
   ],
   "port": 8420,
   "tmdbApiKey": "",
   "language": "en-US",
+  "subtitleLanguages": "all",
+  "fetchSubtitles": false,
   "optimize": "cache",
   "replaceAfterMinutes": 0,
   "cacheDir": "",

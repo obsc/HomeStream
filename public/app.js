@@ -232,8 +232,7 @@
     applyLibrary(lib, fromEvent);
   }
 
-  // The tabs: MCU, Movies, TV Shows and Anime (anime series are only under Anime; anime films are under Movies; MCU
-  // titles are under MCU and under Movies / TV Shows too).
+  // The tabs: Movies, TV Shows and Anime (anime series are under Anime; anime films are under Movies).
   const browse = $('.nav .browse');
   const CATEGORY_NAMES = Object.fromEntries($$('a', browse).map(a => [a.dataset.nav, a.textContent]));
   for (const event of ['click', 'focusin']) {
@@ -248,7 +247,7 @@
     }
   });
   const categoryOf = (it) => it.category || it.type;
-  const inView = (it) => state.view === 'list' ? !!it && listed(it.key) : !!it && (state.view === 'home' || (state.view === 'mcu' ? !!it.mcu : categoryOf(it) === state.view || it.kidsCategory === state.view));
+  const inView = (it) => state.view === 'list' ? !!it && listed(it.key) : !!it && (state.view === 'home' || categoryOf(it) === state.view);
 
   function heroCandidates() {
     const items = state.lib.items.filter(inView);
@@ -309,11 +308,10 @@
 
   function rowsForView() {
     const { rows } = state.lib;
-    if (state.view === 'home') return rows.filter((r) => !r.group); // the MCU tab's own rows stay in that tab
+    if (state.view === 'home') return rows.filter((r) => !r.group);
     // A tab: its titles you're partway through, its Critically Acclaimed and Animated rows, then all of them A–Z (added in render).
-    // The MCU tab also has its Chronological Order and Release Order rows.
-    return rows.filter((r) => r.kind === 'continue' || ((r.kind === 'acclaimed' || r.kind === 'animated') && r.category === state.view) || (state.view === 'mcu' && r.kind === 'mcu'))
-      .map((r) => ({ ...r, group: r.kind === 'mcu' ? CATEGORY_NAMES.mcu : null, keys: r.keys.filter((k) => inView(state.byKey.get(k))) }))
+    return rows.filter((r) => r.kind === 'continue' || ((r.kind === 'acclaimed' || r.kind === 'animated') && r.category === state.view))
+      .map((r) => ({ ...r, group: null, keys: r.keys.filter((k) => inView(state.byKey.get(k))) }))
       .filter((r) => r.keys.length);
   }
 
@@ -360,7 +358,7 @@
     empty.hidden = true;
     if (state.query) {
       const q = state.query.toLowerCase();
-      const hits = (state.view.startsWith('kids-') ? items.filter(inView) : items).filter((i) => i.title.toLowerCase().includes(q) || i.genres.some((g) => g.toLowerCase().includes(q)) || String(i.year || '').includes(q));
+      const hits = items.filter((i) => i.title.toLowerCase().includes(q) || i.genres.some((g) => g.toLowerCase().includes(q)) || String(i.year || '').includes(q));
       rowsEl.innerHTML = `<div class="row"><h2>${hits.length ? `Results for “${esc(state.query)}”` : `Nothing matches “${esc(state.query)}”`}</h2><div class="grid">${hits.map((it) => posterCard(it)).join('')}</div></div>`;
     } else {
       const rows = state.view === 'list' ? [] : rowsForView();
@@ -380,7 +378,7 @@
         group = r.group || null;
         const rowTitle = r.kind === 'continue'
           ? `<div class="row-head"><h2>${esc(r.title)}</h2><button class="row-clear" type="button" data-clear-cw="${state.view === 'home' ? 'all' : 'view'}" title="Clear Continue Watching">Clear all</button></div>`
-          : `<h2>${esc(r.category === 'mcu' ? CATEGORY_NAMES.mcu : r.title)}</h2>`;
+          : `<h2>${esc(r.title)}</h2>`;
         return `${head}<section class="row${r.group ? ' in-group' : ''}">${rowTitle}`
           + `<div class="row-track at-start">${ARROW_PREV}<div class="scroller" data-row="${esc(`${r.kind || ''}|${r.category || ''}|${r.title}`)}">${cards.join('')}</div>${ARROW_NEXT}</div></section>`;
       }).join('');
@@ -390,7 +388,7 @@
           : '<p>Choose + My List on a movie or show to save it here.</p>') + '</section>';
       } else if (state.view !== 'home') {
         const all = items.filter(inView).sort((a, b) => a.title.localeCompare(b.title));
-        html += `<section class="row"><h2>All ${CATEGORY_NAMES[state.view] || ''} A–Z</h2><div class="grid">${all.map((it) => posterCard(it)).join('')}</div>${!all.length && state.view.startsWith('kids-') ? '<p>No matching titles yet. This collection updates automatically as ratings arrive.</p>' : ''}</section>`;
+        html += `<section class="row"><h2>All ${CATEGORY_NAMES[state.view] || ''} A–Z</h2><div class="grid">${all.map((it) => posterCard(it)).join('')}</div></section>`;
       }
       // A library update redraws the rows: each row stays scrolled where it was (Kong scrolls with the arrows).
       const kept = state.lastView === state.view ? new Map($$('.scroller[data-row]', rowsEl).map((el) => [el.dataset.row, el.scrollLeft])) : new Map();
@@ -402,9 +400,22 @@
       setupRows(rowsEl);
     }
     for (const img of rowsEl.querySelectorAll('.card img')) {
-      if (img.complete) continue;
+      const replaceBroken = () => {
+        img.classList.remove('waiting');
+        const card = img.closest('.card.poster');
+        const it = card && state.byKey.get(card.dataset.key);
+        if (!it || !img.parentNode) return;
+        const tpl = document.createElement('template');
+        tpl.innerHTML = fallbackArt(it);
+        img.replaceWith(tpl.content.firstElementChild);
+      };
+      if (img.complete) {
+        if (img.naturalWidth === 0) replaceBroken();
+        continue;
+      }
       img.classList.add('waiting');
-      img.onload = img.onerror = () => img.classList.remove('waiting');
+      img.onload = () => img.classList.remove('waiting');
+      img.onerror = replaceBroken;
     }
     renderStatus();
   }
@@ -1601,14 +1612,21 @@
   slider.onpointerleave = () => { if (!dragging) hidePreview(); };
   slider.onpointerup = slider.onpointercancel = slider.onblur = hidePreview;
   video.addEventListener('timeupdate', () => { if (!dragging) slider.value = currentPosition(); });
+  function canIdle() {
+    return !video.paused && !dragging && $('#audio-menu').hidden && $('#subs-menu').hidden && !(WP.quickPicker && WP.quickPicker.isOpen());
+  }
   function wake() {
     $('#player').classList.remove('idle');
     clearTimeout(idleTimer);
     idleTimer = setTimeout(() => {
-      if (!video.paused && $('#audio-menu').hidden && $('#subs-menu').hidden && !(WP.quickPicker && WP.quickPicker.isOpen())) $('#player').classList.add('idle');
-    }, 3000);
+      if (canIdle()) $('#player').classList.add('idle');
+    }, 2500);
   }
   ['pointermove', 'touchstart', 'keydown'].forEach((ev) => $('#player-stage').addEventListener(ev, wake, { passive: true }));
+  $('#player-stage').addEventListener('pointerleave', () => {
+    clearTimeout(idleTimer);
+    if (canIdle()) $('#player').classList.add('idle');
+  });
   $('#player-close').onclick = () => closePlayer();
   function toggleFullscreen() {
     if (document.fullscreenElement) document.exitFullscreen().catch(() => {});

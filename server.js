@@ -19,7 +19,6 @@ const { streamRange } = require('./lib/range');
 const { Clips, isLocal: onServerPC } = require('./lib/clips');
 const tv = require('./lib/tv'); // the Samsung TV app
 const { Party, TOKEN_RE: PARTY_TOKEN } = require('./lib/party'); // Watch Party
-const mcu = require('./lib/mcu'); // the MCU section
 const { SubFetch } = require('./lib/subfetch');
 const { Dropped } = require('./lib/dropped');
 const { Timing } = require('./lib/timing');
@@ -391,11 +390,8 @@ function baseSummary(item, files) {
   const anyBadges = files.map(fileBadges);
   return {
     key: item.key, type: item.type, category: item.type === 'show' && m.anime ? 'anime' : item.type,
-    kidsCategory: parse.kidsCategory(item),
-    // Movies / TV Shows tabs' Animated row (Kong, Dec 14): TMDB genre Animation, but not anime (TMDB's Japanese
-    // animation), which has its own tab; anime films stay under Movies, just not in its Animated row
+    // Movies / TV Shows tabs' Animated row: TMDB genre Animation, excluding Japanese anime series (which have their own tab).
     animated: (m.genres || []).includes('Animation') && !m.anime,
-    mcu: mcu.isMcu(item), // also in the MCU section (Kong: and still under Movies / TV Shows)
     title: m.title || item.title, year: m.year || item.year,
     overview: m.overview || '', tagline: m.tagline || '', genres: m.genres || [],
     score: m.score ? Math.round(m.score * 10) / 10 : null, votes: m.votes || 0, certification: m.certification || null,
@@ -450,9 +446,6 @@ function buildStaticRows(items) {
     add('Critically Acclaimed', mine.filter(acclaimed), { kind: 'acclaimed', category, group: title });
     if (category !== 'anime') add('Animated', mine.filter((x) => x.animated), { kind: 'animated', category, group: title });
   }
-  const marvel = items.filter((x) => x.mcu);
-  add('MCU', marvel.slice().sort(byRating), { category: 'mcu' });
-  rows.push(...mcu.rows(marvel, (k) => lib.item(k), (k) => lib.filesFor(k), img));
   return rows;
 }
 
@@ -476,7 +469,6 @@ function compactLibraryItem(pub) {
     key: pub.key, type: pub.type, category: pub.category, title: pub.title,
     genres: pub.genres, addedAt: pub.addedAt, badges,
   };
-  if (pub.mcu) o.mcu = true;
   if (pub.year) o.year = pub.year;
   if (pub.overview) o.overview = pub.overview;
   if (pub.score != null) o.score = pub.score;
@@ -846,11 +838,10 @@ function subBase(t) {
   if (/^(ko|kor)$/.test(l)) return 'ko';
   return l && l !== 'und' && l !== 'zxx' ? l : '';
 }
-/** Kong (Dec 8 2026): "I will never use stuff like Indonesian subtitles". The menu shows only the languages in
- *  config "subtitleLanguages" (default English and Chinese; "all" shows every track). The tracks stay in the files,
- *  and a video that has none of those languages still shows what it has. */
+/** Filter the subtitle menu to the languages in config "subtitleLanguages" (default "all" shows every track).
+ *  A video that has none of the configured languages still shows whatever tracks it has. */
 function shownLanguagesOnly(list) {
-  const want = cfg.subtitleLanguages === 'all' ? null : (Array.isArray(cfg.subtitleLanguages) ? cfg.subtitleLanguages : ['en', 'zh']);
+  const want = Array.isArray(cfg.subtitleLanguages) && cfg.subtitleLanguages.length ? cfg.subtitleLanguages : null;
   if (!want || !list.some((t) => want.includes(subBase(t)))) return list;
   for (let i = list.length - 1; i >= 0; i--) if (!want.includes(subBase(list[i]))) list.splice(i, 1);
   return list;

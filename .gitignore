@@ -21,14 +21,15 @@ tools/tv/cert/
 tools/tv/tizen-studio/
 tools/tv/tizen-studio-data/
 
-# Optional local AI subtitle tools (multi-GB models & binaries)
-tools/translate/dl/
-tools/translate/dl-*/
-tools/translate/llama/
-tools/translate/llama-*/
-tools/translate/models/
-tools/whisper/dl/
-tools/whisper/Faster-Whisper-XXL/
+# Local-only personal subtitle & translation scripts/models (not part of generic HomeStream)
+tools/translate/
+tools/whisper/
+tools/subs-review.js
+tools/subs-missing.js
+tools/subs-audit.js
+tools/subs-library-check.js
+tools/subs-offsets.js
+tools/subs-recase.js
 
 # Dependencies & OS artifacts
 node_modules/

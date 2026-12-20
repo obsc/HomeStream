@@ -182,8 +182,7 @@ Media/
 - **Movies vs. TV Shows vs. Anime:**
   - Files with episode markers (`S01E02`, `1x02`, `Episode 02`, ` - 02 `) are grouped as **Shows**.
   - Shows tagged as Japanese animation on TMDB appear in the **Anime** tab. Anime films stay under **Movies**.
-  - Kids and Marvel collections ignore folder location. See `kidsCategory` in `lib/parse.js` for the ratings and Family genre rules. Profiles still have access to every title.
-  - Marvel Cinematic Universe titles are automatically organized in **Browse → Collections → Marvel Cinematic Universe** in the browser and the **MCU** tab on TV (Chronological & Release order via `lib/mcu.js`).
+  - Browse shows **Movies**, **TV Shows**, and **Anime** (with matching tabs on Samsung TV).
   - Multiple files for the same movie (e.g., 4K HDR + 1080p) appear as selectable **Versions** on the movie's details page.
 - **External Sidecar Subtitles:**
   - Supported formats: `.srt`, `.vtt`, `.ass`, `.ssa`.
@@ -238,7 +237,7 @@ Check [Control Center](http://localhost:8420/control) on the host for playback, 
 
 Update documentation with every change and commit it alongside the change. Keep README.md current for users and this guide current for operators. Refresh affected screenshots and GIFs in docs/media/ whenever the interface or workflow changes. Use sample data, check the rendered frames and links, and keep personal media, network details, and credentials out of the examples.
 
-1. **Never commit secrets or user data:** Keep `Media/`, `data/`, `config.json`, `COOPERATION.MD`, `tools/tv/cert/`, `tools/tv/tizen-studio*`, `tools/translate/models/`, `tools/whisper/Faster-Whisper-XXL/`, and `public/emotes/*.webp` gitignored.
+1. **Never commit secrets or user data:** Keep `Media/`, `data/`, `config.json`, `COOPERATION.MD`, `tools/tv/cert/`, `tools/tv/tizen-studio*`, `tools/translate/`, `tools/whisper/`, and `public/emotes/*.webp` gitignored.
 2. **Never interrupt active viewers on restart:** Before restarting `server.js`, check:
    - Last lines of `data/play.log` and `data/progress.json` (no activity in last 2–3 minutes)
    - `GET http://127.0.0.1:8420/api/party/info` (`party === null`)

@@ -255,7 +255,7 @@ function refreshLibrary(keepFocus) {
   }).catch((e) => { if (!state.lib) showFatal(e); });
 }
 
-const TABS = [['home', 'Home'], ['movie', 'Movies'], ['show', 'TV Shows'], ['anime', 'Anime'], ['kids-movie', 'Kids’ Movies'], ['kids-show', 'Kids’ Shows'], ['mcu', 'MCU']];
+const TABS = [['home', 'Home'], ['movie', 'Movies'], ['show', 'TV Shows'], ['anime', 'Anime']];
 const progressBar = (pos, dur) => (pos > 0 && dur > 0 ? `<div class="bar"><i style="width:${clamp((pos / dur) * 100, 2, 100).toFixed(1)}%"></i></div>` : '');
 const titleSort = (a, b) => String(a.title).replace(/^(the|a|an)\s+/i, '').localeCompare(String(b.title).replace(/^(the|a|an)\s+/i, ''));
 
@@ -302,6 +302,25 @@ function viewer() {
   const me = state.lib && state.lib.me;
   return ((me && me.profiles) || []).find(p => p.id === profile) || {};
 }
+function wireBrokenPosters(container) {
+  const imgs = $$('.card.poster img', container);
+  for (let i = 0; i < imgs.length; i++) {
+    const img = imgs[i];
+    const swap = () => {
+      const card = img.parentNode;
+      if (!card || !img.parentNode) return;
+      const it = state.byKey[card.getAttribute('data-key')];
+      const d = document.createElement('div');
+      d.className = 'noart';
+      const sp = document.createElement('span');
+      sp.textContent = (it && it.title) || '';
+      d.appendChild(sp);
+      card.replaceChild(d, img);
+    };
+    if (img.complete && img.naturalWidth === 0) swap();
+    else img.onerror = swap;
+  }
+}
 function renderHome() {
   const lib = state.lib; if (!lib) return;
   const root = $('#screen-home');
@@ -317,12 +336,10 @@ function renderHome() {
     for (const r of lib.rows) if (!r.group) body += rowHtml(r.title, r.keys.map((k) => state.byKey[k]).filter(Boolean), r.kind); // the MCU tab's own rows stay in that tab
   } else {
     const label = TABS.filter((t) => t[0] === state.tab)[0][1];
-    const mine = items.filter((x) => (state.tab === 'mcu' ? x.mcu : x.category === state.tab || x.kidsCategory === state.tab)); // MCU titles are in their category too
+    const mine = items.filter((x) => x.category === state.tab);
     const cont = mine.filter((x) => x.resume).sort((a, b) => b.resume.updatedAt - a.resume.updatedAt);
     body += rowHtml('Continue Watching', cont, 'continue');
     for (const r of lib.rows) if ((r.kind === 'acclaimed' || r.kind === 'animated') && r.category === state.tab) body += rowHtml(r.title, r.keys.map((k) => state.byKey[k]).filter(Boolean), r.kind);
-    // the MCU tab: also its Chronological Order and Release Order rows
-    if (state.tab === 'mcu') for (const r of lib.rows) if (r.kind === 'mcu') body += rowHtml(r.title, [], r.kind, r.entries);
     body += gridHtml(`All ${label} A–Z`, mine.slice().sort(titleSort));
   }
   if (!items.length) body = '<div class="empty">Nothing here yet. Add movies and shows to the Media folder on your PC.</div>';
@@ -331,6 +348,7 @@ function renderHome() {
       <div class="bb-info"><div class="bb-logo"></div><div class="bb-meta"></div><div class="bb-overview"></div></div></div>
     <div class="topbar"><div class="brand">HOME<b>STREAM</b></div><div class="tabs nav-row">${tabs}${active ? '<div class="tab fx" data-people>' + esc(active.name.slice(0, 10)) + '</div>' : ''}</div></div>
     <div class="vview home-rows"><div class="vinner" data-anchor="0">${body}</div></div>`;
+  wireBrokenPosters(root);
   for (const t of $$('.tab', root)) {
     t._onFocus = () => setBillboard(null);
     if (t.hasAttribute('data-people')) {
@@ -1241,8 +1259,7 @@ function showLangs(bases) {
   }
 }
 function loadSubtitles(tracks) {
-  const enzh = tracks.filter((t) => ['en', 'zh', 'ko'].indexOf(subInfo(t).base) >= 0);
-  P.subs = enzh.length ? enzh : tracks;
+  P.subs = tracks.slice();
   P.cues = []; P.cueAt = 0; P.cueShown = null;
   P.subIdx = pickSubs(P.subs);
   // two languages picked for this show before
@@ -1745,8 +1762,9 @@ function renderResults() {
   const per = 5; let html = `<div class="sr-title">${esc(title)}</div><div class="sr-sub"></div>`;
   for (let i = 0; i < list.length; i += per) html += `<div class="sr-row nav-row">${list.slice(i, i + per).map(posterCard).join('')}</div>`;
   inner.innerHTML = html;
+  wireBrokenPosters(inner);
   inner._y = 0; slide(inner, 'y', 0);
-  const CAT = { movie: 'Movie', show: 'TV show', anime: 'Anime', mcu: 'MCU' };
+  const CAT = { movie: 'Movie', show: 'TV show', anime: 'Anime' };
   for (const c of $$('.card', inner)) {
     const it = state.byKey[c.getAttribute('data-key')];
     c._enter = () => openDetails(it);

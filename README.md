@@ -4,7 +4,7 @@ HomeStream serves movies, shows, and home videos from folders on your computer. 
 
 ![Selecting Home, opening the library, and scrolling down to the Movies shelf](docs/media/browse.gif)
 
-[Setup](#setup) · [Profiles](#profiles) · [Profile customization](#profile-customization) · [Kids](#kids) · [Subtitles](#subtitles) · [Control Center](#control-center) · [Game Clips](#game-clips) · [Sharing](#sharing) · [Watch Party](#watch-party) · [Samsung TV](#samsung-tv)
+[Setup](#setup) · [Profiles](#profiles) · [Profile customization](#profile-customization) · [Subtitles](#subtitles) · [Control Center](#control-center) · [Game Clips](#game-clips) · [Sharing](#sharing) · [Watch Party](#watch-party) · [Samsung TV](#samsung-tv)
 
 ## Setup
 
@@ -63,15 +63,7 @@ Profiles separate watch history. Anyone on your home network can pick a home pro
 
 ### Browse the library
 
-Use the bars below the featured title to switch movies. Hover over a poster or focus it with the keyboard to play it, see details, or save it. On touchscreens, tap a poster to open the same actions. If your device requests reduced motion, HomeStream keeps the featured title still.
-
-### Kids
-
-Choose **Browse → Kids’ Movies** or **Kids’ Shows**. Both also have tabs on Samsung TV. Movies include G titles and PG titles tagged Family. Shows include TV-Y, TV-Y7, TV-Y7-FV, TV-G and Family titles rated TV-PG. HomeStream adds matches automatically, wherever you keep your files. These are browsing shortcuts. Kids can still reach the full library.
-
-### Collections
-
-Open **Browse** for Movies, TV Shows and Anime. Under **Collections**, choose **Marvel Cinematic Universe** to explore titles matched by studio or the built-in timeline in chronological or release order.
+Open **Browse** for Movies, TV Shows, and Anime. Use the bars below the featured title to switch movies. Hover over a poster or focus it with the keyboard to play it, see details, or save it. On touchscreens, tap a poster to open the same actions. If your device requests reduced motion, HomeStream keeps the featured title still.
 
 ### My List
 
@@ -99,11 +91,11 @@ On Windows hosts, the background timing check compares subtitle cues with speech
 
 On the host, use the top bar to switch between Control Center and Game Clips or select HomeStream to return to the library. From the library, open the activity icon at the bottom right of the library or go to [Control Center](http://localhost:8420/control). It refreshes every five seconds.
 
-![Control Center showing sample CPU and memory use, subtitle timing, local translation, media preparation, and pending counts](docs/media/control.png)
+![Control Center showing sample CPU and memory use, subtitle timing, media preparation, and pending counts](docs/media/control.png)
 
 The charts keep up to an hour of CPU, NVIDIA GPU, memory, media traffic, and free space readings in memory. Hover over a chart to inspect a sample. Restarting clears the history. Time estimates use progress observed while Control Center is open. They need at least 15 seconds of measurements and can change with the workload.
 
-Expand **Pending** to see upcoming titles. Timing counts videos. The checked and corrected totals count individual tracks since the last restart. Translation counts completed requests, including results flagged for review. The optional translation worker runs separately. The local model indicator uses recent log activity, so the first pending title may differ from the one in progress.
+Expand **Pending** to see upcoming titles. Timing counts videos. The checked and corrected totals count individual tracks since the last restart.
 
 CPU, GPU, and memory readings cover the host computer. **Pause preparation** requeues unfinished media preparation. Playback and clip exports continue. **Clear idle cache** removes older prepared copies and leaves original media and clips alone.
 
