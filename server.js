@@ -383,23 +383,6 @@ function resumeFromPrepared(type, best, eps, progressOf) {
   return null;
 }
 
-// Anime series have their own category: shows in a folder named "Anime" (such as Media\Anime\<show>), and shows
-// TMDB lists as Japanese animation, wherever they were saved. Anime films stay under Movies.
-function isAnime(item, files) {
-  return files.some(audio.inAnimeFolder) || !!(item.meta && item.meta.anime);
-}
-
-// Kong (Dec 14): the Media folder's own sorting decides the category. Media\Movies -> Movies, Media\TV Shows -> TV
-// Shows, Media\Anime -> Anime (its films too), Media\MCU -> Movies or TV Shows by type (and the MCU section). Titles
-// anywhere else: a show TMDB calls Japanese animation is Anime, the rest by type, as before.
-function categoryOf(item, files) {
-  const n = {};
-  for (const f of files) { const c = parse.categoryDir(f.path, f.root); if (c) n[c] = (n[c] || 0) + 1; }
-  const top = Object.keys(n).sort((a, b) => n[b] - n[a])[0];
-  if (top && top !== 'mcu') return top;
-  return item.type === 'show' && (top !== 'mcu' && isAnime(item, files)) ? 'anime' : item.type;
-}
-
 function baseSummary(item, files) {
   if (!files.length) return null;
   const m = item.meta || {};
@@ -407,11 +390,12 @@ function baseSummary(item, files) {
   const art = best.art || {};
   const anyBadges = files.map(fileBadges);
   return {
-    key: item.key, type: item.type, category: categoryOf(item, files), kidsCategory: parse.kidsCategory(item, files),
+    key: item.key, type: item.type, category: item.type === 'show' && m.anime ? 'anime' : item.type,
+    kidsCategory: parse.kidsCategory(item),
     // Movies / TV Shows tabs' Animated row (Kong, Dec 14): TMDB genre Animation, but not anime (TMDB's Japanese
     // animation), which has its own tab; anime films stay under Movies, just not in its Animated row
     animated: (m.genres || []).includes('Animation') && !m.anime,
-    mcu: mcu.isMcu(item, files), // also in the MCU section (Kong: and still under Movies / TV Shows)
+    mcu: mcu.isMcu(item), // also in the MCU section (Kong: and still under Movies / TV Shows)
     title: m.title || item.title, year: m.year || item.year,
     overview: m.overview || '', tagline: m.tagline || '', genres: m.genres || [],
     score: m.score ? Math.round(m.score * 10) / 10 : null, votes: m.votes || 0, certification: m.certification || null,

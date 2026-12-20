@@ -67,11 +67,11 @@ Use the bars below the featured title to switch movies. Hover over a poster or f
 
 ### Kids
 
-Choose **Browse → Kids’ Movies** or **Kids’ Shows**. Both also have tabs on Samsung TV. Movies include G titles and PG titles tagged Family. Shows include TV-Y, TV-Y7, TV-Y7-FV, TV-G and Family titles rated TV-PG. Place a title under `Kids Movies` or `Kids Shows` to include it regardless of rating. These are browsing shortcuts. Kids can still reach the full library.
+Choose **Browse → Kids’ Movies** or **Kids’ Shows**. Both also have tabs on Samsung TV. Movies include G titles and PG titles tagged Family. Shows include TV-Y, TV-Y7, TV-Y7-FV, TV-G and Family titles rated TV-PG. HomeStream adds matches automatically, wherever you keep your files. These are browsing shortcuts. Kids can still reach the full library.
 
 ### Collections
 
-Open **Browse** for Movies, TV Shows and Anime. Under **Collections**, choose **Marvel Cinematic Universe** to explore the films and series in chronological or release order.
+Open **Browse** for Movies, TV Shows and Anime. Under **Collections**, choose **Marvel Cinematic Universe** to explore titles matched by studio or the built-in timeline in chronological or release order.
 
 ### My List
 

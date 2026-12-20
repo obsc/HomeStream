@@ -390,7 +390,7 @@
           : '<p>Choose + My List on a movie or show to save it here.</p>') + '</section>';
       } else if (state.view !== 'home') {
         const all = items.filter(inView).sort((a, b) => a.title.localeCompare(b.title));
-        html += `<section class="row"><h2>All ${CATEGORY_NAMES[state.view] || ''} A–Z</h2><div class="grid">${all.map((it) => posterCard(it)).join('')}</div>${!all.length && state.view.startsWith('kids-') ? '<p>Put titles in a Kids Movies or Kids Shows folder to include them here.</p>' : ''}</section>`;
+        html += `<section class="row"><h2>All ${CATEGORY_NAMES[state.view] || ''} A–Z</h2><div class="grid">${all.map((it) => posterCard(it)).join('')}</div>${!all.length && state.view.startsWith('kids-') ? '<p>No matching titles yet. This collection updates automatically as ratings arrive.</p>' : ''}</section>`;
       }
       // A library update redraws the rows: each row stays scrolled where it was (Kong scrolls with the arrows).
       const kept = state.lastView === state.view ? new Map($$('.scroller[data-row]', rowsEl).map((el) => [el.dataset.row, el.scrollLeft])) : new Map();

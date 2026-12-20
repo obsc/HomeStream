@@ -181,8 +181,8 @@ Media/
 ### Parsing & Categorization Rules (`lib/parse.js` & `lib/library.js`)
 - **Movies vs. TV Shows vs. Anime:**
   - Files with episode markers (`S01E02`, `1x02`, `Episode 02`, ` - 02 `) are grouped as **Shows**.
-  - Shows inside a folder named `Anime` **or** tagged as Japanese Animation (`JP` + `Animation`) on TMDB appear in the **Anime** tab. Anime films stay under **Movies**.
-  - `Kids Movies` and `Kids Shows` folders supplement automatic kids’ categories. See `kidsCategory` in `lib/parse.js` for the ratings and Family genre rules. Profiles still have access to every title.
+  - Shows tagged as Japanese animation on TMDB appear in the **Anime** tab. Anime films stay under **Movies**.
+  - Kids and Marvel collections ignore folder location. See `kidsCategory` in `lib/parse.js` for the ratings and Family genre rules. Profiles still have access to every title.
   - Marvel Cinematic Universe titles are automatically organized in **Browse → Collections → Marvel Cinematic Universe** in the browser and the **MCU** tab on TV (Chronological & Release order via `lib/mcu.js`).
   - Multiple files for the same movie (e.g., 4K HDR + 1080p) appear as selectable **Versions** on the movie's details page.
 - **External Sidecar Subtitles:**

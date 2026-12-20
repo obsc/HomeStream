@@ -12,5 +12,13 @@ test('kids shelves use ratings and Family, never animation alone', () => {
   assert.equal(shelf('show', 'TV-Y7'), 'kids-show');
   assert.equal(shelf('show', 'TV-PG', ['Family']), 'kids-show');
   assert.equal(shelf('show', 'TV-MA', ['Animation']), null);
-  assert.equal(kidsCategory({ type: 'show' }, [{ root: 'Media', path: "Media/Kid's Shows/Example/S01E01.mp4" }]), 'kids-show');
+  assert.equal(kidsCategory({ type: 'show' }, [{ root: 'Media', path: "Media/Kid's Shows/Example/S01E01.mp4" }]), null);
+});
+
+test('Marvel uses studio and timeline matches independently of folder names', () => {
+  const { isMcu } = require('../lib/mcu');
+  assert.equal(isMcu({ type: 'movie', title: 'Thor', year: 2011 }), true);
+  assert.equal(isMcu({ type: 'movie', title: 'Thor', year: 1980 }, [{ path: 'Marvel/Thor.mp4' }]), false);
+  assert.equal(isMcu({ type: 'show', meta: { title: "Marvel's The Punisher", studios: ['Marvel Television'] } }), true);
+  assert.equal(isMcu({ type: 'movie', meta: { studios: ['Marvel Studios'] } }), true);
 });
