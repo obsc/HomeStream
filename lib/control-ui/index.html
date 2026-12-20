@@ -6,15 +6,20 @@
 <title>Control Center · Home Stream</title>
 <link rel="stylesheet" href="/style.css">
 <link rel="stylesheet" href="/control/style.css">
+<link rel="stylesheet" href="/tokens.css">
 <script defer src="/control/app.js"></script>
 </head>
 <body>
-<header><a href="/#return">‹ Home Stream</a><a href="/clips">Game Clips ↗</a></header>
+<header class="host-nav">
+  <a href="/#return" class="brand" aria-label="Home Stream"><span class="brand-mark" aria-hidden="true">▶</span><span class="brand-text">Home<b>Stream</b></span></a>
+  <a href="/control" aria-current="page">Control Center</a>
+  <a href="/clips">Game Clips</a>
+</header>
 <main>
-<small>HOST PC ONLY</small>
 <h1>Control Center</h1>
 <p id="status" role="status">Connecting…</p>
-<div id="metrics"></div>
+<p id="period"></p>
+<div id="metrics" aria-label="Host performance"><div class="loading"></div><div class="loading"></div><div class="loading"></div><div class="loading"></div><div class="loading"></div></div>
 <section class="work">
 <h2>Background work</h2>
 <div class="lanes">

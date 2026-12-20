@@ -1796,6 +1796,7 @@ async function main() {
   subfetch.start();
   dropped.start(subfetch); // subtitle files you put beside a video yourself
   timing.start();
+  setInterval(() => control.sample(jobs, ff.getEncoder()), 10000).unref();
 
   const stop = () => { console.log('\nStopping...'); clips.stop(); try { lib.flush(); } catch { /* */ } const ended = jobs.stopAll(); if (subfetch) subfetch.stop(); if (dropped) dropped.stop(); if (timing) timing.stop(); ended.finally(() => process.exit(0)); };
   process.on('SIGINT', stop); process.on('SIGTERM', stop);

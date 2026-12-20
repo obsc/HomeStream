@@ -6,12 +6,17 @@
 <title>Game Clips · Home Stream</title>
 <link rel="stylesheet" href="/style.css">
 <link rel="stylesheet" href="/clips/style.css">
+<link rel="stylesheet" href="/tokens.css">
 <script defer src="/clips/app.js"></script>
 </head>
 <body>
-<header><a href="/#return">‹ Home Stream</a><span>Private · This PC</span></header>
+<header class="host-nav">
+  <a href="/#return" class="brand" aria-label="Home Stream"><span class="brand-mark" aria-hidden="true">▶</span><span class="brand-text">Home<b>Stream</b></span></a>
+  <a href="/control">Control Center</a>
+  <a href="/clips" aria-current="page">Game Clips</a>
+</header>
 <main>
-<h1>🎮 Game Clips Studio</h1>
+<h1>Game Clips Studio</h1>
 <p id="notice" role="status">Looking for recordings…</p>
 <div id="workspace" hidden>
 <aside>
