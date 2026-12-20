@@ -15,6 +15,8 @@ const { Styled, isStyled } = require('./lib/styled');
 const parse = require('./lib/parse');
 const audio = require('./lib/audio');
 const { Remote } = require('./lib/remote');
+const { streamRange } = require('./lib/range');
+const { Clips, isLocal: onServerPC } = require('./lib/clips');
 const tv = require('./lib/tv'); // the Samsung TV app
 const { Party, TOKEN_RE: PARTY_TOKEN } = require('./lib/party'); // Watch Party
 const mcu = require('./lib/mcu'); // the MCU section
@@ -27,6 +29,7 @@ const { WebpCache } = require('./lib/webp');
 const chapters = require('./lib/chapters');
 
 const cfg = config.load();
+const clips = new Clips(cfg);
 ff.init(cfg); tmdb.init(cfg);
 const PUBLIC = path.join(__dirname, 'public');
 const IMAGES = cfg.imagesDir || path.join(cfg.dataDir, 'images');
@@ -41,6 +44,7 @@ const HOME = { remote: false };
 const PLAY_LOG = path.join(cfg.dataDir, 'play.log');
 let logWrites = 0;
 function plog(line) {
+  line = line.replace(/(\/(?:m|pm|t|clip|party)\/)[\w-]{43}/g, '$1***');
   if (++logWrites % 200 === 1) {
     try { if (fs.statSync(PLAY_LOG).size > 5e6) fs.renameSync(PLAY_LOG, `${PLAY_LOG}.old`); } catch { /* new log */ }
   }
@@ -256,24 +260,7 @@ function serveFile(req, res, file, { cache = 'no-cache', type, memo = false, zip
       }).catch(() => { if (!res.headersSent && !resClosed(res)) send(res, 404, 'Not found'); });
       return;
     }
-    const ifRange = req.headers['if-range'];
-    const rangeAllowed = !ifRange || ifRange === etag || ifRange === mtimeUtc;
-    const range = rangeAllowed && req.headers.range && /^bytes=(\d*)-(\d*)$/.exec(req.headers.range.trim());
-    let start = 0; let end = st.size - 1; let code = 200;
-    if (range && (range[1] !== '' || range[2] !== '')) {
-      if (range[1] === '' && range[2] !== '') { start = Math.max(0, st.size - Number(range[2])); }
-      else { start = Number(range[1] || 0); if (range[2] !== '') end = Math.min(end, Number(range[2])); }
-      if (start > end || start >= st.size) { res.writeHead(416, { 'Content-Range': `bytes */${st.size}` }); return res.end(); }
-      code = 206; headers['Content-Range'] = `bytes ${start}-${end}/${st.size}`;
-    }
-    const len = end - start + 1;
-    headers['Content-Length'] = len;
-    res.writeHead(code, headers);
-    if (req.method === 'HEAD' || st.size === 0) return res.end();
-    const stream = fs.createReadStream(file, { start, end, highWaterMark: Math.min(512 * 1024, Math.max(16 * 1024, len)) });
-    stream.on('error', () => { if (!resClosed(res)) res.destroy(); });
-    res.on('close', () => stream.destroy());
-    stream.pipe(res);
+    streamRange(req, res, file, st, headers);
   });
 }
 
@@ -567,9 +554,9 @@ function libraryItemsRows(ctx) {
 function serveLibrary(req, res, ctx = HOME) {
   const ir = libraryItemsRows(ctx);
   const status = ctx.remote ? { tmdb: true } : { ...lib.status, jobs: jobs.overview({ brief: true }), tmdb: tmdb.enabled() };
-  const me = ctx.remote ? { remote: true, user: ctx.user, role: ctx.role } : { home: true, sharing: remote.brief() };
+  const me = ctx.remote ? { remote: true, user: ctx.user, role: ctx.role } : { home: true, sharing: remote.brief(), clips: onServerPC(req) };
   const tail = `,"status":${JSON.stringify(status)},"me":${JSON.stringify(me)}`;
-  const rKey = ctx.remote ? `r:${ctx.user}:${ctx.role}` : 'home';
+  const rKey = ctx.remote ? `r:${ctx.user}:${ctx.role}` : me.clips ? 'host-pc' : 'home';
   let entry = libRespCache.get(rKey);
   if (!entry || entry.sig !== ir.sig || entry.tail !== tail) {
     const body = Buffer.from(`{${ir.json}${tail}}`);
@@ -1249,6 +1236,7 @@ function lanPostAllowed(req) {
 // ctx: HOME for the home listener; for the outside (HTTPS) listener, lib/remote.js has already checked the sign-in
 // and that the address is one an outside visitor may use, and passes { remote: true, user, role, sid, mediaPrefix }.
 async function handle(req, res, ctx = HOME) { // eslint-disable-line complexity
+  if (ctx.clip) return clips.shared(req, res, ctx.clip, { send, streamRange });
   if (!ctx.remote && !isPrivate(req.socket.remoteAddress) && !cfg.allowRemote) return send(res, 403, 'Home Stream only answers devices on your home network.');
   // A Watch Party guest's video and subtitle addresses: /pm/<key>/<media|prep|live|subs|extsubs|fonts|img>/... (lib/party.js).
   // The key is taken out of the address first, so it never reaches the log.
@@ -1267,6 +1255,10 @@ async function handle(req, res, ctx = HOME) { // eslint-disable-line complexity
   } catch { return send(res, 400, 'Bad request'); }
   const q = Object.fromEntries(url.searchParams);
   const [a, b, c] = parts;
+  if (a === 'clips') {
+    if (ctx.remote || guest || !Remote.homePage(req)) return send(res, 404, 'Not found');
+    return clips.host(req, res, url.pathname, remote.brief().link, { readBody, send, streamRange });
+  }
   if (guest) {
     if (!party.mediaAllowed(guest, parts)) return send(res, 404, 'Not found');
     ctx = { remote: true, guest: true, person: guest, user: guest.name, sid: `g:${guest.id}`, ip: (req.socket.remoteAddress || '').replace(/^::ffff:/, '') };
@@ -1734,6 +1726,7 @@ async function main() {
   await jobs.ready;
   await lib.scan('startup');
   lib.watch();
+  clips.start();
   warmEmotes();
   warmImages(2e3);
   triggerWebp(5e3);
@@ -1750,7 +1743,7 @@ async function main() {
   dropped.start(subfetch); // subtitle files you put beside a video yourself
   timing.start();
 
-  const stop = () => { console.log('\nStopping...'); try { lib.flush(); } catch { /* */ } const ended = jobs.stopAll(); if (subfetch) subfetch.stop(); if (dropped) dropped.stop(); if (timing) timing.stop(); ended.finally(() => process.exit(0)); };
+  const stop = () => { console.log('\nStopping...'); clips.stop(); try { lib.flush(); } catch { /* */ } const ended = jobs.stopAll(); if (subfetch) subfetch.stop(); if (dropped) dropped.stop(); if (timing) timing.stop(); ended.finally(() => process.exit(0)); };
   process.on('SIGINT', stop); process.on('SIGTERM', stop);
   // Started by the Windows tray app (tools/tray): it asks for a clean stop on stdin, and if the tray app goes away
   // (its pipe closes) the server stops with it instead of running on with nothing to control it.

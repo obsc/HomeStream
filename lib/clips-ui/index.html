@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Game Clips · Home Stream</title>
+<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/clips/style.css">
+<script defer src="/clips/app.js"></script>
+</head>
+<body>
+<header><a href="/">‹ Home Stream</a><span>Private · This PC</span></header>
+<main>
+<h1>🎮 Game Clips</h1>
+<p id="notice" role="status">Looking for recordings…</p>
+<div id="workspace" hidden>
+<aside>
+<input type="search" aria-label="Filter clips" placeholder="Find a clip" id="filter">
+<nav aria-label="Game clips"></nav>
+</aside>
+<section>
+<video controls playsinline preload="metadata" aria-label="Selected clip"></video>
+<div class="line"><span id="file"></span><span id="prep" role="status"></span><button id="convert" hidden>Retry conversion</button></div>
+<p id="playError" role="alert" hidden>Playback unavailable. Check the conversion status or refresh the page.</p>
+<form>
+<label>Title<input id="title" maxlength="160"></label>
+<label>Description<textarea rows="3" id="description" maxlength="2000"></textarea></label>
+<div class="line"><button class="primary">Save changes</button><span>Only you see these details.</span></div>
+</form>
+<h2>Temporary link</h2>
+<p>Anyone with the link can watch or save this video. A new link replaces the last one. Restarting Home Stream expires all links.</p>
+<div class="line"><select aria-label="Link lifetime"><option value="1">1 hour</option><option value="24" selected>24 hours</option><option value="168">7 days</option></select>
+<button id="share">Create link</button><button id="revoke">Revoke</button></div>
+<div id="live" hidden>
+<div class="line"><input id="url" readonly aria-label="Shared clip URL"><button id="copy">Copy link</button></div>
+<small id="expiry"></small>
+</div>
+<p id="result" role="status"></p>
+</section>
+</div>
+</main>
+</body>
+</html>

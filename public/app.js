@@ -179,7 +179,8 @@
     itemCache.set(key, { at: Date.now(), p });
     return p;
   }
-  function applyLibrary(lib, fromEvent) {
+  function applyLibrary(lib, fromEvent, cached = false) {
+    if (cached && lib.me) delete lib.me.clips;
     const newOnes = state.known ? lib.items.filter((i) => !state.known.has(i.key)) : [];
     const sig = JSON.stringify([lib.items, lib.rows]);
     state.lib = lib;
@@ -190,15 +191,17 @@
       state.known = new Set(lib.items.map((i) => i.key));
       render();
     } else {
+      updateClipsButton();
       renderStatus();
     }
     topActions();
     if (fromEvent && newOnes.length) toast(`Just added: ${newOnes.slice(0, 2).map((i) => i.title).join(', ')}${newOnes.length > 2 ? ` +${newOnes.length - 2}` : ''}`);
   }
   function hydrateLibrary() {
+    if (location.protocol === 'https:') { store.set('hs.libCache', null); return; }
     try {
       const cached = JSON.parse(store.get('hs.libCache') || 'null');
-      if (cached && Array.isArray(cached.items) && Array.isArray(cached.rows) && cached.items.length) applyLibrary(cached, false);
+      if (cached && Array.isArray(cached.items) && Array.isArray(cached.rows) && cached.items.length) applyLibrary(cached, false, true);
     } catch { /* ignore stale cache */ }
   }
   async function loadLibrary(fromEvent) {
@@ -206,7 +209,9 @@
     window.__libP = null;
     const lib = pre ? await apiRes(await pre) : await api('/api/library');
     applyLibrary(lib, fromEvent);
-    try { store.set('hs.libCache', JSON.stringify({ items: lib.items, rows: lib.rows, status: lib.status, me: lib.me })); } catch { /* quota */ }
+    if (!lib.me?.remote) {
+      try { store.set('hs.libCache', JSON.stringify({ items: lib.items, rows: lib.rows, status: lib.status, me: lib.me })); } catch { /* quota */ }
+    }
   }
 
   // The tabs: MCU, Movies, TV Shows and Anime (anime series are only under Anime; anime films are under Movies; MCU
@@ -249,8 +254,25 @@
       .filter((r) => r.keys.length);
   }
 
+  const clipsButton = document.createElement('a');
+  function updateClipsButton() {
+    clipsButton.hidden = !state.lib?.me?.clips || state.view !== 'home' || !!state.query;
+    if (clipsButton.hidden || clipsButton.isConnected) return;
+    clipsButton.href = '/clips';
+    clipsButton.className = 'clips-button';
+    clipsButton.title = 'Game Clips';
+    clipsButton.setAttribute('aria-label', 'Game Clips');
+    clipsButton.innerHTML = `<svg aria-hidden="true" width="28" height="28" viewBox="0 0 28 28" fill="none">
+      <path d="M9 5.5h10c3.2 0 4.5 2.3 5.3 5.8l1.5 7.2c.8 3.9-2.8 5.3-5.1 2.8L18 18.5h-8l-2.7 2.8C5 23.8 1.4 22.4 2.2 18.5l1.5-7.2C4.5 7.8 5.8 5.5 9 5.5Z" fill="#b5a0fa"/>
+      <path d="M6.5 12h5m-2.5-2.5v5" stroke="#241c40" stroke-width="1.9" stroke-linecap="round"/>
+      <circle cx="18" cy="13.3" r="1.35" fill="#392968"/>
+      <circle cx="21" cy="10.4" r="1.35" fill="#392968"/>
+    </svg>`;
+    $('#app').append(clipsButton);
+  }
   function render() {
     if (!state.lib) return;
+    updateClipsButton();
     renderHero();
     const rowsEl = $('#rows');
     const empty = $('#empty');
@@ -542,7 +564,7 @@
     P.plan = plan;
     P.offset = plan.offset || 0;
     P.t0 = Date.now();
-    clog('plan', { url: plan.url, kind: plan.kind, caps: P.airplay ? 'airplay' : CAPS, ua: navigator.userAgent.slice(0, 120) });
+    clog('plan', { kind: plan.kind, caps: P.airplay ? 'airplay' : CAPS, ua: navigator.userAgent.slice(0, 120) });
     attach(plan, plan.kind === 'file' ? start : (plan.seekTo || 0));
   }
 

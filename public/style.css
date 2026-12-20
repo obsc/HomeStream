@@ -24,6 +24,13 @@ body {
   font-size: 15px; line-height: 1.45; -webkit-font-smoothing: antialiased; overflow-x: hidden;
 }
 body.locked { overflow: hidden; }
+.clips-button {
+  position: fixed; right: 20px; bottom: calc(20px + var(--safe-bottom)); z-index: 12;
+  display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%;
+  background: #20202bf5; border: 1px solid #ffffff35; line-height: 0; box-shadow: 0 4px 18px #0008;
+}
+.clips-button svg { display: block; }
+.clips-button:hover, .clips-button:focus-visible { border-color: var(--accent); background: #39252c; }
 button { font: inherit; color: inherit; cursor: pointer; }
 a { color: inherit; text-decoration: none; }
 [hidden] { display: none !important; }

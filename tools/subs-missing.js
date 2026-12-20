@@ -2,6 +2,7 @@
 'use strict';
 // Which videos still lack full English, Chinese or Korean subtitles, and why. Reads only; no model, no network.
 //   node tools/subs-missing.js        writes data/subs-missing-report.txt (and .json) and prints the totals
+//   Add --all to include short videos and languages excluded from automatic searches.
 // "Has" means: the player's menu offers a full track in that language (server.js's own functions are used, so the answer
 // is the same), and the file really holds lines in that language. The reason comes from data/subfetch.json.
 const fs = require('fs');
@@ -27,7 +28,8 @@ const jobs = { running: new Map(), subsDir: (id) => path.join(DATA, 'subs', id) 
 const lib = { movedFrom: (id) => movedTo.get(id) };
 const menu = new Function('fs', 'path', 'cfg', 'jobs', 'lib', 'parse', 'isPicture', 'isStyled', 'audio', 'dropped', [
   line(/^const langNames = .*$/m), line(/^const LANG_ALIAS = .*$/m), line(/^let subsChoice = .*$/m),
-  ...['trackTitle', 'isLangTag', 'langName', 'externalSubs', 'subBase', 'shownLanguagesOnly', 'byFile', 'loadTimedJson', 'choiceFor', 'oneTrackPerLanguage'].map(fn),
+  'const extDirCache = new Map();',
+  ...['trackTitle', 'isLangTag', 'langName', 'readExtDir', 'externalSubs', 'subBase', 'shownLanguagesOnly', 'byFile', 'loadTimedJson', 'choiceFor', 'oneTrackPerLanguage'].map(fn),
   fn('subtitleList').replace(/^\s*for \(const t of out\) delete t\.kind;$/m, ''),
   'return { subtitleList, externalSubs, subBase, isLangTag };'].join('\n'))(fs, path, cfg, jobs, lib, parse, isPicture, isStyled, require('../lib/audio'), new (require('../lib/dropped').Dropped)(cfg, { db }, jobs));
 
@@ -43,7 +45,10 @@ async function measure(file, lang) {
   for (const b of t.replace(/\r/g, '').split(/\n\n+/)) {
     const m = b.match(/([\d:.,]+)\s*-->\s*([\d:.,]+)[^\n]*\n([\s\S]*)/); if (!m) continue;
     const text = m[3].replace(/<[^>]*>|\{[^}]*\}/g, '').trim(); if (!text) continue;
-    lines++; if (IS[lang].test(text) && !(lang === 'zh' && /[\u3040-\u30ff]/.test(text))) right++; last = Math.max(last, sec(m[2]) || 0);
+    // A bilingual cue can contain a Chinese line and a separate Japanese line.
+    lines++;
+    if (text.split('\n').some(line => IS[lang].test(line) && !(lang === 'zh' && /[\u3040-\u30ff]/.test(line)))) right++;
+    last = Math.max(last, sec(m[2]) || 0);
   }
   return { lines, right, last };
 }
@@ -76,7 +81,8 @@ function why(f, l) {
 }
 
 (async () => {
-  const files = Object.values(db.files).filter((f) => f.probe && f.probe.duration > 120 && f.itemKey);
+  const all = process.argv.includes('--all');
+  const files = Object.values(db.files).filter((f) => f.probe && (all || f.probe.duration > 120) && f.itemKey);
   const out = []; const odd = []; const unwanted = {}; let gone = 0; let allThree = 0; let trad = 0; let n = 0;
   for (const f of files) {
     await new Promise(setImmediate);
@@ -93,7 +99,7 @@ function why(f, l) {
     const row = { path: f.path, title: (item.meta && item.meta.title) || item.title || f.itemKey, movie, miss: {}, enLines: got.en && got.en.full ? got.en.lines : 0 };
     for (const l of Object.keys(LANGS)) {
       const g = got[l];
-      if (!(g && g.full) && skipped(l, f.itemKey)) { unwanted[l] = (unwanted[l] || 0) + 1; continue; }
+      if (!all && !(g && g.full) && skipped(l, f.itemKey)) { unwanted[l] = (unwanted[l] || 0) + 1; continue; }
       if (!g) row.miss[l] = why(f, l);
       else if (!g.full) row.miss[l] = `only signs or a commentary; ${why(f, l)}`;
       else if (g.lines < 10 || g.right < g.lines * 0.3) row.miss[l] = g.lines < 10 ? `the track has only ${g.lines} lines` : `the track is not ${LANGS[l]} (${g.right} of ${g.lines} lines)`;
