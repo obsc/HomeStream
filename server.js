@@ -407,7 +407,7 @@ function baseSummary(item, files) {
   const art = best.art || {};
   const anyBadges = files.map(fileBadges);
   return {
-    key: item.key, type: item.type, category: categoryOf(item, files),
+    key: item.key, type: item.type, category: categoryOf(item, files), kidsCategory: parse.kidsCategory(item, files),
     // Movies / TV Shows tabs' Animated row (Kong, Dec 14): TMDB genre Animation, but not anime (TMDB's Japanese
     // animation), which has its own tab; anime films stay under Movies, just not in its Animated row
     animated: (m.genres || []).includes('Animation') && !m.anime,

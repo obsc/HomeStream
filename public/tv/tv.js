@@ -257,7 +257,7 @@ function refreshLibrary(keepFocus) {
   }).catch((e) => { if (!state.lib) showFatal(e); });
 }
 
-const TABS = [['home', 'Home'], ['movie', 'Movies'], ['show', 'TV Shows'], ['anime', 'Anime'], ['mcu', 'MCU']];
+const TABS = [['home', 'Home'], ['movie', 'Movies'], ['show', 'TV Shows'], ['anime', 'Anime'], ['kids-movie', 'Kids’ Movies'], ['kids-show', 'Kids’ Shows'], ['mcu', 'MCU']];
 const progressBar = (pos, dur) => (pos > 0 && dur > 0 ? `<div class="bar"><i style="width:${clamp((pos / dur) * 100, 2, 100).toFixed(1)}%"></i></div>` : '');
 const titleSort = (a, b) => String(a.title).replace(/^(the|a|an)\s+/i, '').localeCompare(String(b.title).replace(/^(the|a|an)\s+/i, ''));
 
@@ -319,7 +319,7 @@ function renderHome() {
     for (const r of lib.rows) if (!r.group) body += rowHtml(r.title, r.keys.map((k) => state.byKey[k]).filter(Boolean), r.kind); // the MCU tab's own rows stay in that tab
   } else {
     const label = TABS.filter((t) => t[0] === state.tab)[0][1];
-    const mine = items.filter((x) => (state.tab === 'mcu' ? x.mcu : x.category === state.tab)); // MCU titles are in their category too
+    const mine = items.filter((x) => (state.tab === 'mcu' ? x.mcu : x.category === state.tab || x.kidsCategory === state.tab)); // MCU titles are in their category too
     const cont = mine.filter((x) => x.resume).sort((a, b) => b.resume.updatedAt - a.resume.updatedAt);
     body += rowHtml('Continue Watching', cont, 'continue');
     for (const r of lib.rows) if ((r.kind === 'acclaimed' || r.kind === 'animated') && r.category === state.tab) body += rowHtml(r.title, r.keys.map((k) => state.byKey[k]).filter(Boolean), r.kind);

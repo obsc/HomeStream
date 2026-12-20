@@ -248,7 +248,7 @@
     }
   });
   const categoryOf = (it) => it.category || it.type;
-  const inView = (it) => state.view === 'list' ? !!it && listed(it.key) : !!it && (state.view === 'home' || (state.view === 'mcu' ? !!it.mcu : categoryOf(it) === state.view));
+  const inView = (it) => state.view === 'list' ? !!it && listed(it.key) : !!it && (state.view === 'home' || (state.view === 'mcu' ? !!it.mcu : categoryOf(it) === state.view || it.kidsCategory === state.view));
 
   function heroCandidates() {
     const items = state.lib.items.filter(inView);
@@ -360,7 +360,7 @@
     empty.hidden = true;
     if (state.query) {
       const q = state.query.toLowerCase();
-      const hits = items.filter((i) => i.title.toLowerCase().includes(q) || i.genres.some((g) => g.toLowerCase().includes(q)) || String(i.year || '').includes(q));
+      const hits = (state.view.startsWith('kids-') ? items.filter(inView) : items).filter((i) => i.title.toLowerCase().includes(q) || i.genres.some((g) => g.toLowerCase().includes(q)) || String(i.year || '').includes(q));
       rowsEl.innerHTML = `<div class="row"><h2>${hits.length ? `Results for “${esc(state.query)}”` : `Nothing matches “${esc(state.query)}”`}</h2><div class="grid">${hits.map((it) => posterCard(it)).join('')}</div></div>`;
     } else {
       const rows = state.view === 'list' ? [] : rowsForView();
@@ -390,7 +390,7 @@
           : '<p>Choose + My List on a movie or show to save it here.</p>') + '</section>';
       } else if (state.view !== 'home') {
         const all = items.filter(inView).sort((a, b) => a.title.localeCompare(b.title));
-        html += `<section class="row"><h2>All ${CATEGORY_NAMES[state.view] || ''} A–Z</h2><div class="grid">${all.map((it) => posterCard(it)).join('')}</div></section>`;
+        html += `<section class="row"><h2>All ${CATEGORY_NAMES[state.view] || ''} A–Z</h2><div class="grid">${all.map((it) => posterCard(it)).join('')}</div>${!all.length && state.view.startsWith('kids-') ? '<p>Put titles in a Kids Movies or Kids Shows folder to include them here.</p>' : ''}</section>`;
       }
       // A library update redraws the rows: each row stays scrolled where it was (Kong scrolls with the arrows).
       const kept = state.lastView === state.view ? new Map($$('.scroller[data-row]', rowsEl).map((el) => [el.dataset.row, el.scrollLeft])) : new Map();

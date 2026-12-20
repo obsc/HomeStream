@@ -4,7 +4,7 @@ HomeStream serves movies, shows, and home videos from folders on your computer. 
 
 ![Selecting Home, opening the library, and scrolling down to the Movies shelf](docs/media/browse.gif)
 
-[Setup](#setup) · [Profiles](#profiles) · [Subtitles](#subtitles) · [Control Center](#control-center) · [Game Clips](#game-clips) · [Sharing](#sharing) · [Watch Party](#watch-party) · [Samsung TV](#samsung-tv)
+[Setup](#setup) · [Profiles](#profiles) · [Profile customization](#profile-customization) · [Kids](#kids) · [Subtitles](#subtitles) · [Control Center](#control-center) · [Game Clips](#game-clips) · [Sharing](#sharing) · [Watch Party](#watch-party) · [Samsung TV](#samsung-tv)
 
 ## Setup
 
@@ -53,9 +53,33 @@ Add an optional [TMDB API key](https://www.themoviedb.org/settings/api) under `t
 
 Pick a profile when you open HomeStream. **Add profile** starts a fresh watch history. Each group can have up to eight profiles. Devices on the home network and the remote owner account share the home group. Other remote accounts each get their own group.
 
-Click your initial to switch profiles. A fresh visit or reload opens the picker. On the host, the **Home Stream** link and browser Back both keep your selection when you return from Control Center or Game Clips in the same tab.
+### Profile customization
+
+Open **Manage profiles** in a browser to pick one of 30 animal portraits. Choose an accent color and default audio and subtitle languages. HomeStream accepts preset pictures only. A track you choose for a show takes priority over the profile default. Click your portrait to switch profiles. A fresh visit or reload opens the picker. On the host, the **Home Stream** link and browser Back both keep your selection when you return from Control Center or Game Clips in the same tab.
 
 Profiles separate watch history. Anyone on your home network can pick a home profile, so use [Sharing](#sharing) accounts to control outside access.
+
+![All 30 animal portraits and profile settings](docs/media/portraits.png)
+
+### Browse the library
+
+Use the bars below the featured title to switch movies. Hover over a poster or focus it with the keyboard to play it, see details, or save it. On touchscreens, tap a poster to open the same actions. If your device requests reduced motion, HomeStream keeps the featured title still.
+
+### Kids
+
+Choose **Browse → Kids’ Movies** or **Kids’ Shows**. Both also have tabs on Samsung TV. Movies include G titles and PG titles tagged Family. Shows include TV-Y, TV-Y7, TV-Y7-FV, TV-G and Family titles rated TV-PG. Place a title under `Kids Movies` or `Kids Shows` to include it regardless of rating. These are browsing shortcuts. Kids can still reach the full library.
+
+### Collections
+
+Open **Browse** for Movies, TV Shows and Anime. Under **Collections**, choose **Marvel Cinematic Universe** to explore the films and series in chronological or release order.
+
+### My List
+
+An empty **My List** shows a tip under the heading. Select **+ My List** on a title to save it for this profile. Open **My List** in the browser or find the shelf on the TV home screen. Open a saved title to remove it. Changes sync through the server when you reload the library.
+
+### Timeline previews
+
+Hover over the player timeline or drag the handle to see a nearby frame. Release to seek. Samsung TV shows a preview when you use the remote to seek. Native device players use their own controls. If the server is busy, you can still seek by time.
 
 ## Subtitles
 
@@ -73,9 +97,11 @@ On Windows hosts, the background timing check compares subtitle cues with speech
 
 ## Control Center
 
-On the computer running HomeStream, open the activity icon at the bottom right of the library or go to [Control Center](http://localhost:8420/control). It refreshes every five seconds.
+On the host, use the top bar to switch between Control Center and Game Clips or select HomeStream to return to the library. From the library, open the activity icon at the bottom right of the library or go to [Control Center](http://localhost:8420/control). It refreshes every five seconds.
 
 ![Control Center showing sample CPU and memory use, subtitle timing, local translation, media preparation, and pending counts](docs/media/control.png)
+
+The charts keep up to an hour of CPU, NVIDIA GPU, memory, media traffic, and free space readings in memory. Hover over a chart to inspect a sample. Restarting clears the history. Time estimates use progress observed while Control Center is open. They need at least 15 seconds of measurements and can change with the workload.
 
 Expand **Pending** to see upcoming titles. Timing counts videos. The checked and corrected totals count individual tracks since the last restart. Translation counts completed requests, including results flagged for review. The optional translation worker runs separately. The local model indicator uses recent log activity, so the first pending title may differ from the one in progress.
 

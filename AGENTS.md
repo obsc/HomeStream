@@ -14,14 +14,16 @@ HomeStream is a **zero-npm-dependency Node.js** personal media server (`server.j
 | `lib/config.js` | Loads `config.json` with safe defaults and discovers `ffmpeg`/`ffprobe` |
 | `lib/library.js` | Folder watcher (`Media/`), filename parser (`lib/parse.js`), TMDB/TVMaze metadata fetcher, disk + RAM artwork/still caching |
 | `lib/jobs.js` | On-demand remux/transcode VOD engine, background iPhone-compatible MP4 prep, subtitle extraction, disk cache eviction |
+| `lib/previews.js` | On-demand JPEG previews, one FFmpeg worker and up to 128 cached frames in memory |
 | `lib/ffmpeg.js` | Codec/container compatibility matrix, hardware encoder auto-detection (`nvenc`, `qsv`, `amf`, `videotoolbox`, optional `libx264`) |
-| `lib/profiles.js` | Watch history by profile, scoped to the household or a remote account |
+| `lib/profiles.js` | Watch history, preset portraits, track defaults, and My List by profile, scoped to the household or a remote account |
 | `lib/clips.js` and `lib/clips-ui/` | Host studio, automatic MP4 conversion, highlight export, and expiring clip links |
-| `lib/control.js` and `lib/control-ui/` | Host metrics, work queues, playback, and cache controls |
+| `lib/control.js` and `lib/control-ui/` | One hour of in-memory host metrics, job estimates, work queues, playback, and cache controls |
 | `lib/timing.js` | Windows background timing pass and progress saved in `data/timing.json` |
 | `lib/party.js` | Watch Party state machine, sub-second SSE sync, chat, floating reactions, invite-link guest tokens |
 | `lib/remote.js` | Outside-the-home HTTPS (HTTP/2 + HTTP/1.1) server on port `8443`, Let's Encrypt ACME (`lib/acme.js`), DuckDNS, UPnP (`lib/upnp.js`), user accounts |
 | `lib/tv.js` | Samsung Tizen AVPlay streaming adapter (MPEG-TS live remux/transcode + TV CORS) |
+| `public/tokens.css` | Shared palette, navigation, and interaction styles. The party room loads the same file through `/party/tokens.css`. |
 | `public/` | Web/mobile SPA (`index.html`, `app.js`, `style.css`, `subs-core.js`, `emotes.js`) + Watch Party room (`public/party/`) + Samsung TV UI (`public/tv/`) |
 | `tools/` | Optional utilities: `fetch-7tv.js`, `convert-universal.js`, `crop-detect.js`, `tray/`, `tv/` |
 
@@ -180,7 +182,8 @@ Media/
 - **Movies vs. TV Shows vs. Anime:**
   - Files with episode markers (`S01E02`, `1x02`, `Episode 02`, ` - 02 `) are grouped as **Shows**.
   - Shows inside a folder named `Anime` **or** tagged as Japanese Animation (`JP` + `Animation`) on TMDB appear in the **Anime** tab. Anime films stay under **Movies**.
-  - Marvel Cinematic Universe titles are automatically organized in the **MCU** tab (Chronological & Release order via `lib/mcu.js`).
+  - `Kids Movies` and `Kids Shows` folders supplement automatic kids’ categories. See `kidsCategory` in `lib/parse.js` for the ratings and Family genre rules. Profiles still have access to every title.
+  - Marvel Cinematic Universe titles are automatically organized in **Browse → Collections → Marvel Cinematic Universe** in the browser and the **MCU** tab on TV (Chronological & Release order via `lib/mcu.js`).
   - Multiple files for the same movie (e.g., 4K HDR + 1080p) appear as selectable **Versions** on the movie's details page.
 - **External Sidecar Subtitles:**
   - Supported formats: `.srt`, `.vtt`, `.ass`, `.ssa`.
