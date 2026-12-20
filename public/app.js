@@ -1573,6 +1573,10 @@
       try {
         await loadLibrary();
         if (!state.lib) return;
+        if (state.lib.me?.clips) {
+          history.replaceState({ ...history.state, hostProfile: id }, '');
+          try { sessionStorage.setItem('hs.hostProfile', id); } catch { /* storage disabled */ }
+        }
         $('#picker').hidden = true;
         loadParty().catch(() => {});
         connectEvents();
@@ -1599,6 +1603,15 @@
     try {
       const data = await api('/api/profiles');
       $('#pick-logout').hidden = !data.remote;
+      // Restore only a host-tool return or a history traversal, never a fresh visit or reload.
+      let resume = null;
+      const navigation = performance.getEntriesByType('navigation')[0]?.type;
+      if (location.hash === '#return') {
+        history.replaceState(null, '', location.pathname + location.search);
+        try { resume = sessionStorage.getItem('hs.hostProfile'); } catch { /* show picker */ }
+      } else if (navigation === 'back_forward') resume = history.state?.hostProfile;
+      if (!data.remote && data.profiles.some(p => p.id === resume)) return enter(resume);
+      try { sessionStorage.removeItem('hs.hostProfile'); } catch { /* storage disabled */ }
       draw(data.profiles);
     } catch (e) { status.textContent = e.message; retry.hidden = false; }
   }
