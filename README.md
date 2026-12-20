@@ -108,7 +108,7 @@ Keep port `8420` private. Devices on the home network can change Sharing setting
 
 Select **Watch Party** and start a room. Send the invite to your guests, then play a title. Guests enter a name and join the host's playback. The room keeps playback in sync. Chat messages float up over the video and fade out. You can still read them in Stream Chat. Ending the party expires the invite.
 
-![Messages rise over Low Tide and fade while the conversation stays visible in Stream Chat](docs/media/watch-party.gif)
+![Messages rise over Low Tide and fade while the conversation stays visible in Stream Chat](docs/media/watch-party-floating-chat.gif)
 
 Run `node tools/fetch-7tv.js` once to download an optional emote pack. HomeStream then serves the files locally.
 
