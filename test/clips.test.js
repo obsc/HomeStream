@@ -116,6 +116,32 @@ test('host edits, library separation and single-video links', async t => {
   assert.equal(playing.status, 200);
   await get(route + '/revoke', request);
   await assert.rejects(playing.arrayBuffer());
+  const source = path.join(clipsDir, 'source.mp4');
+  execFileSync('ffmpeg', ['-v', 'error', '-f', 'lavfi', '-i', 'testsrc2=s=320x180:d=3', '-f', 'lavfi', '-i', 'sine=duration=3', '-c:v', 'libx264', '-c:a', 'aac', source]);
+  id = (await list()).find(c => c.name === 'source.mp4').id;
+  clips.saveMetadata({ ...clips.metadata(), [id]: { ready: true, description: 'private' } });
+  const original = fs.readFileSync(source);
+  const originalLink = await share();
+  const cut = { start: 0.71, end: 1.93, title: 'Highlight', mute: false };
+  assert.equal((await post('trim', { ...cut, start: -1 })).status, 400);
+  assert.equal((await post('trim', { ...cut, end: 15 })).status, 400);
+  for (const mute of [false, true]) {
+    const response = await post('trim', { ...cut, mute });
+    assert.equal(response.status, 201);
+    const result = await response.json();
+    const saved = (await list()).find(c => c.id === result.id);
+    assert.ok(saved.compatible && !saved.url && !saved.description);
+    const target = path.join(clipsDir, saved.name);
+    const probe = JSON.parse(execFileSync('ffprobe', ['-v', 'error', '-show_format', '-show_streams', '-of', 'json', target]));
+    assert.equal(probe.streams.length, mute ? 1 : 2);
+    assert.ok(Math.abs(probe.format.duration - 1.22) < .1);
+    const srcId = id;
+    id = saved.id;
+    const highlightLink = await share();
+    assert.deepEqual(Buffer.from(await (await get(highlightLink)).arrayBuffer()), fs.readFileSync(target));
+    id = srcId;
+    assert.deepEqual(Buffer.from(await (await get(originalLink)).arrayBuffer()), original);
+  }
   const incoming = path.join(clipsDir, 'new.mp4');
   execFileSync('ffmpeg', ['-v', 'error', '-f', 'lavfi', '-i', 'color=c=blue:s=2240x960:d=0.4', '-c:v', 'libx264', incoming]);
   fs.utimesSync(incoming, old, old);

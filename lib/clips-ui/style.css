@@ -25,6 +25,14 @@ form { display: grid; gap: 14px; border-block: 1px solid #ffffff20; padding-top:
 .line { justify-content: flex-start; flex-wrap: wrap; }
 .line input, #file { flex: 1; }
 #result { min-height: 1.5em; }
+summary { cursor: pointer; font-size: 18px; font-weight: 700; }
+#trim { padding: 16px; background: #191920; border-radius: 12px; }
+.cut { display: grid; grid-template-columns: 104px 1fr 100px; gap: 10px; margin-bottom: 8px; }
+.cut input, #mute { margin: 0; padding: 4px; accent-color: var(--accent); }
+#mute { display: inline; width: auto; }
+#export { background: var(--accent); color: #160c09; font-weight: 700; }
+#exportStatus { margin: 0; }
+#shareTarget { display: block; overflow-wrap: anywhere; margin-top: 10px; }
 @media(max-width: 730px) {
   #workspace { grid-template-columns: 1fr; gap: 16px; }
   aside { position: static; }
