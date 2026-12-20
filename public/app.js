@@ -254,9 +254,10 @@
       .filter((r) => r.keys.length);
   }
 
+  const controlButton = document.createElement('a');
   const clipsButton = document.createElement('a');
   function updateClipsButton() {
-    clipsButton.hidden = !state.lib?.me?.clips || state.view !== 'home' || !!state.query;
+    controlButton.hidden = clipsButton.hidden = !state.lib?.me?.clips || state.view !== 'home' || !!state.query;
     if (clipsButton.hidden || clipsButton.isConnected) return;
     clipsButton.href = '/clips';
     clipsButton.className = 'clips-button';
@@ -268,7 +269,12 @@
       <circle cx="18" cy="13.3" r="1.35" fill="#392968"/>
       <circle cx="21" cy="10.4" r="1.35" fill="#392968"/>
     </svg>`;
-    $('#app').append(clipsButton);
+    controlButton.href = '/control';
+    controlButton.className = 'clips-button control-button';
+    controlButton.title = 'Control Center';
+    controlButton.setAttribute('aria-label', 'Control Center');
+    controlButton.innerHTML = '<svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="#89e0c4" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M2 12h5l3-8 4 16 3-8h5"/></svg>';
+    $('#app').append(controlButton, clipsButton);
   }
   function render() {
     if (!state.lib) return;

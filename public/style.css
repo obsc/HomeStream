@@ -29,6 +29,7 @@ body.locked { overflow: hidden; }
   display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%;
   background: #20202bf5; border: 1px solid #ffffff35; line-height: 0; box-shadow: 0 4px 18px #0008;
 }
+.control-button { right: 78px; }
 .clips-button svg { display: block; }
 .clips-button:hover, .clips-button:focus-visible { border-color: var(--accent); background: #39252c; }
 button { font: inherit; color: inherit; cursor: pointer; }

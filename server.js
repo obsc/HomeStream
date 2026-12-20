@@ -30,6 +30,8 @@ const chapters = require('./lib/chapters');
 
 const cfg = config.load();
 const clips = new Clips(cfg);
+const control = new (require('./lib/control').Control)();
+const countMedia = chunk => { control.bytes += chunk.length; };
 ff.init(cfg); tmdb.init(cfg);
 const PUBLIC = path.join(__dirname, 'public');
 const IMAGES = cfg.imagesDir || path.join(cfg.dataDir, 'images');
@@ -1236,6 +1238,7 @@ function lanPostAllowed(req) {
 // ctx: HOME for the home listener; for the outside (HTTPS) listener, lib/remote.js has already checked the sign-in
 // and that the address is one an outside visitor may use, and passes { remote: true, user, role, sid, mediaPrefix }.
 async function handle(req, res, ctx = HOME) { // eslint-disable-line complexity
+  if (ctx.clip) res.countMedia = countMedia;
   if (ctx.clip) return clips.shared(req, res, ctx.clip, { send, streamRange });
   if (!ctx.remote && !isPrivate(req.socket.remoteAddress) && !cfg.allowRemote) return send(res, 403, 'Home Stream only answers devices on your home network.');
   // A Watch Party guest's video and subtitle addresses: /pm/<key>/<media|prep|live|subs|extsubs|fonts|img>/... (lib/party.js).
@@ -1255,6 +1258,10 @@ async function handle(req, res, ctx = HOME) { // eslint-disable-line complexity
   } catch { return send(res, 400, 'Bad request'); }
   const q = Object.fromEntries(url.searchParams);
   const [a, b, c] = parts;
+  if (a === 'control') {
+    if (ctx.remote || guest || !Remote.homePage(req) || !onServerPC(req)) return send(res, 404, 'Not found');
+    return control.handle(req, res, url.pathname, { jobs, clips, remote, lib, cfg, party }, { send, readBody });
+  }
   if (a === 'clips') {
     if (ctx.remote || guest || !Remote.homePage(req)) return send(res, 404, 'Not found');
     return clips.host(req, res, url.pathname, remote.brief().link, { readBody, send, streamRange });
@@ -1358,7 +1365,17 @@ async function handle(req, res, ctx = HOME) { // eslint-disable-line complexity
     return send(res, 404, { error: 'unknown api' });
   }
 
-  if (['media', 'prep', 'live'].includes(a)) jobs.noteStreaming(a === 'live' ? (jobs.live.get(b) || {}).fileId : b);
+  if (['media', 'prep', 'live'].includes(a)) {
+    const live = a === 'live' ? jobs.live.get(b) : null;
+    const id = a === 'live' ? live?.fileId : b;
+    jobs.noteStreaming(id);
+    const f = lib.file(id);
+    if (f && req.method === 'GET') {
+      res.countMedia = countMedia;
+      control.track(res, (ctx.sid || ip) + ':' + id, ctx.user || ip, path.basename(f.path),
+        live?.mode || (a === 'prep' ? 'Prepared' : 'Direct'), ctx.sid);
+    }
+  }
   if (ctx.remote && !ctx.guest && ['media', 'prep', 'live'].includes(a)) remote.noteStream(ctx, res);
   if (a === 'media' && b) {
     const f = lib.file(b);
@@ -1674,6 +1691,7 @@ async function main() {
     handle, lib, encoder: () => ff.getEncoder(),
     hasPartyMediaKey: (k) => !!(party && party.byMediaKey(k)),
     onDropSession: (sid, liveSid) => {
+      control.drop(sid);
       dropEventSession(sid);
       if (party) party.revokeSession(sid);
       if (liveSid && !(party && party.liveInUse(liveSid))) jobs.stopLive(liveSid);
