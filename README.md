@@ -2,7 +2,7 @@
 
 HomeStream streams movies, shows, and home videos from folders on your own computer. Start an episode on your phone, pick your profile on the TV, and pick up where you left off. Host a Watch Party to stay in sync with friends, or share a single highlight clip with an expiring link.
 
-![Selecting Home, opening the library, and scrolling down to the Movies shelf](docs/media/browse.gif)
+![Choosing a profile and hovering over a movie to reveal Play, Details and My List](docs/media/library-tour.gif)
 
 [Setup](#setup) · [Profiles](#profiles-and-browsing) · [Subtitles](#subtitles) · [Control Center](#control-center) · [Game Clips](#game-clips) · [Sharing](#sharing) · [Watch Party](#watch-party) · [Samsung TV](#samsung-tv)
 
