@@ -127,7 +127,7 @@ Keep `tools/tv/cert/` so future installs use the same signing certificate. The i
 
 HomeStream direct-plays original files whenever the client supports the container and codecs, remuxes compatible streams without re-encoding when only the container or audio needs adjustment, and falls back to hardware (or optional CPU) transcoding only when required.
 
-For Raspberry Pi or other low-power hosts, run `node server.js --direct-only` (or set `"directOnly": true` in `config.json` / `HOMESTREAM_DIRECT_ONLY=1`). Direct-only mode serves files untouched and keeps text subtitle processing (embedded `.vtt`/`.ass` + fonts and sidecar `.srt`/`.vtt`), while turning off live transcoding and remuxing, background media preparation, Blu-ray picture OCR, subtitle voice timing, clip conversion, WebP re-encoding, and live seek-bar previews. Devices that cannot natively play a file format show an error instead of triggering conversion.
+On low-power hosts — Raspberry Pi / small Linux ARM boards (≤ 4 cores), hosts with ≤ 2 CPU cores, or systems with ≤ 4 GiB RAM — HomeStream automatically enables **direct-only mode** (`"directOnly": "auto"`). Direct-only mode serves files untouched and keeps text subtitle processing (embedded `.vtt`/`.ass` + fonts and sidecar `.srt`/`.vtt`), while turning off live transcoding and remuxing, background media preparation, Blu-ray picture OCR, subtitle voice timing, clip conversion, WebP re-encoding, and live seek-bar previews. Devices that cannot natively play a file format show an error instead of triggering conversion. Force it on or off on any host with `"directOnly": true` / `false`, `--direct-only` / `--no-direct-only`, or `HOMESTREAM_DIRECT_ONLY=1` / `0`.
 
 | Setting in `config.json` | Default | What it controls |
 | --- | --- | --- |
@@ -137,7 +137,7 @@ For Raspberry Pi or other low-power hosts, run `node server.js --direct-only` (o
 | `language` | `"en-US"` | Preferred metadata language. |
 | `subtitleLanguages` | `"all"` | `"all"` to show every subtitle language, or an array such as `["en", "es"]`. |
 | `fetchSubtitles` | `false` | Opt-in background online subtitle lookup (`subdlApiKey` optional). |
-| `directOnly` | `false` | Bare-minimum mode for Raspberry Pi / low-power hosts: direct file playback + text subtitle processing only (same as `--direct-only` or `HOMESTREAM_DIRECT_ONLY=1`). |
+| `directOnly` | `"auto"` | `"auto"` turns on bare-minimum direct playback + text subtitles on Raspberry Pi / weak hardware (≤ 2 cores or ≤ 4 GiB RAM); set `true` or `false` (or `--direct-only` / `--no-direct-only`) to override. |
 | `subtitleTiming` | `true` | Windows background voice-alignment pass for subtitles. |
 | `optimize` | `"cache"` | `"cache"` builds iPhone-ready MP4 copies; `"off"` converts only on demand; `"replace"` remuxes MKVs to MP4 in place and deletes the original MKV. |
 | `cacheDir` | `""` | Custom directory for prepared copies (defaults to `data/optimized/`). |

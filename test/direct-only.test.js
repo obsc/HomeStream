@@ -7,6 +7,7 @@ const path = require('node:path');
 const net = require('node:net');
 const EventEmitter = require('node:events');
 const { execFileSync, spawn } = require('node:child_process');
+const { detectWeakHardware } = require('../lib/config');
 const { Jobs } = require('../lib/jobs');
 const { Clips } = require('../lib/clips');
 const { WebpCache } = require('../lib/webp');
@@ -19,7 +20,21 @@ function freePort() {
   });
 }
 
-test('config.load enforces bare-minimum settings when directOnly is enabled', () => {
+test('detectWeakHardware flags Pi/ARM SBCs, <=2 CPU cores, and <=4 GiB RAM without false-positiving normal PCs/Macs', () => {
+  const GiB = 1024 ** 3;
+  assert.match(detectWeakHardware({ platform: 'linux', arch: 'arm64', cpus: 4, totalMem: 3.8 * GiB }), /Linux arm64 SBC.*RAM/);
+  assert.match(detectWeakHardware({ platform: 'linux', arch: 'arm64', cpus: 4, totalMem: 8 * GiB }), /Linux arm64 SBC/);
+  assert.match(detectWeakHardware({ platform: 'linux', arch: 'arm', cpus: 4, totalMem: 0.5 * GiB }), /Linux arm SBC.*RAM/);
+  assert.match(detectWeakHardware({ platform: 'linux', arch: 'x64', cpus: 2, totalMem: 8 * GiB }), /2 CPU cores/);
+  assert.match(detectWeakHardware({ platform: 'win32', arch: 'x64', cpus: 4, totalMem: 4 * GiB }), /4\.0 GiB RAM/);
+
+  assert.equal(detectWeakHardware({ platform: 'linux', arch: 'x64', cpus: 4, totalMem: 8 * GiB }), null);
+  assert.equal(detectWeakHardware({ platform: 'darwin', arch: 'arm64', cpus: 8, totalMem: 8 * GiB }), null);
+  assert.equal(detectWeakHardware({ platform: 'win32', arch: 'x64', cpus: 16, totalMem: 32 * GiB }), null);
+  assert.equal(detectWeakHardware({ platform: 'linux', arch: 'arm64', cpus: 16, totalMem: 32 * GiB }), null);
+});
+
+test('config.load enforces bare-minimum settings when directOnly is enabled and honors overrides', () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'hs-cfg-direct-'));
   try {
     const media = path.join(tmp, 'media');
@@ -51,8 +66,28 @@ test('config.load enforces bare-minimum settings when directOnly is enabled', ()
     });
     const cfg2 = JSON.parse(out2);
     assert.equal(cfg2.directOnly, true);
+    assert.equal(cfg2.directOnlyReason, 'HOMESTREAM_DIRECT_ONLY');
     assert.equal(cfg2.optimize, 'off');
     assert.equal(cfg2.imageCacheMB, 16);
+
+    // --no-direct-only and HOMESTREAM_DIRECT_ONLY=0 force directOnly off even when config.json sets true
+    fs.writeFileSync(cfgFile, JSON.stringify({ mediaDirs: [media], dataDir: data, directOnly: true, optimize: 'cache' }));
+    const out3 = execFileSync(process.execPath, ['-e', 'console.log(JSON.stringify(require("./lib/config").load()))', '--', '--no-direct-only'], {
+      cwd: path.resolve(__dirname, '..'),
+      env: { ...process.env, HOMESTREAM_CONFIG: cfgFile },
+      encoding: 'utf8',
+    });
+    const cfg3 = JSON.parse(out3);
+    assert.equal(cfg3.directOnly, false);
+    assert.equal(cfg3.optimize, 'cache');
+
+    const out4 = execFileSync(process.execPath, ['-e', 'console.log(JSON.stringify(require("./lib/config").load()))'], {
+      cwd: path.resolve(__dirname, '..'),
+      env: { ...process.env, HOMESTREAM_CONFIG: cfgFile, HOMESTREAM_DIRECT_ONLY: '0' },
+      encoding: 'utf8',
+    });
+    const cfg4 = JSON.parse(out4);
+    assert.equal(cfg4.directOnly, false);
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }

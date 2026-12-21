@@ -68,7 +68,7 @@ Edit `config.json` for the target host (never commit `config.json`):
   "language": "en-US",
   "subtitleLanguages": "all",
   "fetchSubtitles": false,
-  "directOnly": false,
+  "directOnly": "auto",
   "optimize": "cache",
   "replaceAfterMinutes": 0,
   "cacheDir": "",
@@ -87,7 +87,7 @@ Edit `config.json` for the target host (never commit `config.json`):
 | `language` | `"en-US"` | Metadata language |
 | `subtitleLanguages` | `"all"` or `["en", "es"]` | Subtitle languages shown in the player menu (`"all"` shows every language) |
 | `fetchSubtitles` | `false` | Opt-in background online subtitle lookup (local sidecar/embedded subtitles always work) |
-| `directOnly` | `false` (`true` on Raspberry Pi) | Bare-minimum mode: direct file playback + text subtitle processing only. Disables live transcoding/remuxing, background prep/replace, PGS OCR, clip conversion, WebP/thumb decoding, full-file damage scans, and seek previews (also via `--direct-only` or `HOMESTREAM_DIRECT_ONLY=1`). |
+| `directOnly` | `"auto"` | `"auto"` enables bare-minimum mode automatically on weak hosts (Raspberry Pi / small Linux ARM SBC ≤ 4 cores, ≤ 2 CPU cores, or ≤ 4 GiB RAM): direct file playback + text subtitle processing only, disabling live transcoding/remuxing, background prep/replace, PGS OCR, clip conversion, WebP/thumb decoding, full-file damage scans, and seek previews. Override with `true`/`false`, `--direct-only`/`--no-direct-only`, or `HOMESTREAM_DIRECT_ONLY=1`/`0`. |
 | `optimize` | `"cache"` / `"replace"` / `"off"` | `"cache"` builds lossless iPhone-ready MP4 copies in `data/optimized/`; `"replace"` remuxes MKVs to MP4 in place; `"off"` disables background prep (forced to `"off"` when `directOnly: true`) |
 | `cacheLimitGB` | `300` (or `20` on small drives) | Max disk space for prepared copies before LRU cleanup |
 | `minFreeGB` | `50` | Minimum free space to preserve on disk |
@@ -127,8 +127,9 @@ Wants=network-online.target
 [Service]
 Type=simple
 WorkingDirectory=/opt/HomeStream
-# Append --direct-only (or set "directOnly": true in config.json) on Raspberry Pi / low-power hosts
-ExecStart=/usr/bin/node /opt/HomeStream/server.js --direct-only
+# Direct-only mode auto-enables on Raspberry Pi / low-power hosts ("directOnly": "auto");
+# pass --direct-only or --no-direct-only to force on or off.
+ExecStart=/usr/bin/node /opt/HomeStream/server.js
 Restart=on-failure
 RestartSec=3
 Environment=NODE_ENV=production

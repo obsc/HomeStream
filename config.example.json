@@ -7,7 +7,7 @@
   "language": "en-US",
   "subtitleLanguages": "all",
   "fetchSubtitles": false,
-  "directOnly": false,
+  "directOnly": "auto",
   "optimize": "cache",
   "replaceAfterMinutes": 0,
   "cacheDir": "",

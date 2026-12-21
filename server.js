@@ -1338,7 +1338,7 @@ async function handle(req, res, ctx = HOME) { // eslint-disable-line complexity
       return send(res, result.error ? 400 : 200, result);
     }
     if (b === 'library') return serveLibrary(req, res, ctx);
-    if (b === 'status') return send(res, 200, ctx.remote ? { tmdb: true } : { ...lib.status, tmdb: tmdb.enabled(), directOnly: !!cfg.directOnly, jobs: jobs.overview({ brief: flag(q.brief) }), files: Object.keys(lib.db.files).length, items: Object.keys(lib.db.items).length });
+    if (b === 'status') return send(res, 200, ctx.remote ? { tmdb: true } : { ...lib.status, tmdb: tmdb.enabled(), directOnly: !!cfg.directOnly, ...(cfg.directOnlyReason ? { directOnlyReason: cfg.directOnlyReason } : {}), jobs: jobs.overview({ brief: flag(q.brief) }), files: Object.keys(lib.db.files).length, items: Object.keys(lib.db.items).length });
     if (b === 'item' && c && req.method === 'GET') return serveItem(req, res, c, ctx);
     if (ctx.remote && !['play', 'progress', 'clientlog', 'stop', 'events'].includes(b)) return send(res, 404, { error: 'unknown api' });
     if (ctx.guest) return send(res, 404, { error: 'unknown api' });
@@ -1727,7 +1727,10 @@ async function main() {
     process.exit(1);
   }
   if (cfg.directOnly) {
-    console.log('[mode] directOnly: on — direct file playback and text subtitle processing only (no conversions, remuxing, OCR, or seek previews)');
+    const override = cfg.directOnlyReason && cfg.directOnlyReason.startsWith('auto')
+      ? ' (set "directOnly": false in config.json or pass --no-direct-only to override)'
+      : '';
+    console.log(`[mode] directOnly: on [${cfg.directOnlyReason || 'enabled'}]${override} — direct file playback and text subtitle processing only`);
   } else {
     const enc = await ff.detectEncoder();
     await ff.detectFilters();
