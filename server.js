@@ -630,7 +630,7 @@ function itemView(key, P = progressOf) {
     seasons[sn] = seasons[sn] || { number: sn, name: sn === 0 ? 'Specials' : `Season ${sn}`, episodes: [] };
     seasons[sn].episodes.push({
       ...fileInfo(f), season: sn, episode: f.parsed.episode,
-      title: t.title, overview: t.overview, still: img(t.still) || `/thumb/${f.id}.jpg`, airDate: t.airDate,
+      title: t.title, overview: t.overview, still: img(t.still) || (cfg.directOnly && !fs.existsSync(thumbFileFor(f)) ? null : `/thumb/${f.id}.jpg`), airDate: t.airDate,
     });
   }
   return { ...s, seasons: Object.values(seasons).sort((a, b) => seasonOrder(a.number) - seasonOrder(b.number)) };
@@ -1056,9 +1056,16 @@ async function playPlan(f, q, ctx = HOME, client = '') {
   const outsideCap = ctx.remote ? remote.maxBitrate() : 0;
   if (outsideCap) caps.maxbr = caps.maxbr ? Math.min(caps.maxbr, outsideCap) : outsideCap;
   // The audio track asked for, else the one the title starts with: its original language (lib/audio.js).
-  const audioIdx = q.audio !== undefined && q.audio !== '' && f.probe.audio[Number(q.audio)] ? Number(q.audio) : jobs.copyAudio(f);
+  const wantAudio = q.audio !== undefined && q.audio !== '' && f.probe.audio[Number(q.audio)] ? Number(q.audio) : jobs.copyAudio(f);
+  const audioIdx = cfg.directOnly && !caps.pick && !caps.tv ? f.probe.defaultAudio : wantAudio;
   const start = Math.max(0, Number(q.start) || 0);
-  const d = ff.decide(f.probe, f.path, caps, audioIdx);
+  if (cfg.directOnly && flag(q.nodirect)) {
+    const err = new Error('This device cannot play this file directly (directOnly mode is enabled — live conversion is off).');
+    err.status = 415;
+    err.public = true;
+    throw err;
+  }
+  const d = cfg.directOnly ? { mode: 'direct' } : ff.decide(f.probe, f.path, caps, audioIdx);
   // The player asks for a stream instead when the device refused the file itself (some iPhones do with converted MP4s).
   if (d.mode === 'direct' && flag(q.nodirect)) d.mode = 'remux';
   // Chapter-based Skip Opening / Skip Recap / Next Episode markers (probed once on demand for older files & cached).
@@ -1079,14 +1086,15 @@ async function playPlan(f, q, ctx = HOME, client = '') {
     // ok: this device plays the track's sound as it is, so Safari can switch to it inside the file being played.
     tracks: audio.tracks(f.probe).map((t, i) => ({ ...t, ok: ff.audioOk(f.probe.audio[i], caps) })), selected: audioIdx, fileDefault: f.probe.defaultAudio, inband,
     singleDefault: f.probe.audio.filter((a) => a.default).length <= 1, // else a TV may play several tracks at once
-    directWithPick: !inband && !flag(q.nodirect) && ff.decide(f.probe, f.path, { ...caps, pick: true }, audioIdx).mode === 'direct',
+    directWithPick: !cfg.directOnly && !inband && !flag(q.nodirect) && ff.decide(f.probe, f.path, { ...caps, pick: true }, audioIdx).mode === 'direct',
   } : null);
   f.lastPlayed = Date.now();
   jobs.yieldForPlayback(f.id);
 
   const srcAudio = f.probe.audio[audioIdx];
   if (d.mode === 'direct') {
-    return { ...base, kind: 'file', mode: 'direct', url: `/media/${f.id}/${encodeURIComponent(path.basename(f.path))}`, offset: 0, subtitles: subtitleTracks(f, true), audio: audioInfo(true),
+    const audioOut = cfg.directOnly && !caps.pick && !caps.tv ? null : audioInfo(true);
+    return { ...base, kind: 'file', mode: 'direct', ...(cfg.directOnly ? { directOnly: true } : {}), url: `/media/${f.id}/${encodeURIComponent(path.basename(f.path))}`, offset: 0, subtitles: subtitleTracks(f, true), audio: audioOut,
       sent: { video: f.probe.video.codec, audio: srcAudio ? srcAudio.codec : null, bitrate: f.probe.bitrate } };
   }
   // The Samsung TV app can't read the HLS streams below: what it can't play as is comes as one MPEG-TS stream.
@@ -1158,6 +1166,7 @@ async function planResponse(fileId, q, ctx, ip) {
     }
     return { code: 200, body: withPrefix(plan, ctx.mediaPrefix || (ctx.guest ? `/pm/${ctx.person.mediaKey}` : '')) };
   } catch (e) {
+    if (e && e.public) return { code: e.status || 415, body: { error: e.message } };
     if (!ctx.remote) return { code: 500, body: { error: e.message } };
     console.error(`[sharing] play ${path.basename(f.path)}: ${e.message}`);
     return { code: 500, body: { error: 'Could not play this right now. Please try again.' } }; // no details for outside visitors
@@ -1308,6 +1317,7 @@ async function handle(req, res, ctx = HOME) { // eslint-disable-line complexity
       if (req.method !== 'GET' || parts.length !== 3 || ctx.guest || ctx.open || ctx.party ||
           (!ctx.remote && !Remote.homePage(req) && !res.hasHeader('Access-Control-Allow-Origin')))
         return send(res, 404, 'Not found');
+      if (cfg.directOnly) return send(res, 204, '');
       const frame = await preview(lib.file(c), q.at);
       if (!frame) return send(res, 204, '');
       return send(res, 200, frame, { 'Content-Type': 'image/jpeg', 'Cache-Control': 'private, no-store' });
@@ -1328,7 +1338,7 @@ async function handle(req, res, ctx = HOME) { // eslint-disable-line complexity
       return send(res, result.error ? 400 : 200, result);
     }
     if (b === 'library') return serveLibrary(req, res, ctx);
-    if (b === 'status') return send(res, 200, ctx.remote ? { tmdb: true } : { ...lib.status, tmdb: tmdb.enabled(), jobs: jobs.overview({ brief: flag(q.brief) }), files: Object.keys(lib.db.files).length, items: Object.keys(lib.db.items).length });
+    if (b === 'status') return send(res, 200, ctx.remote ? { tmdb: true } : { ...lib.status, tmdb: tmdb.enabled(), directOnly: !!cfg.directOnly, jobs: jobs.overview({ brief: flag(q.brief) }), files: Object.keys(lib.db.files).length, items: Object.keys(lib.db.items).length });
     if (b === 'item' && c && req.method === 'GET') return serveItem(req, res, c, ctx);
     if (ctx.remote && !['play', 'progress', 'clientlog', 'stop', 'events'].includes(b)) return send(res, 404, { error: 'unknown api' });
     if (ctx.guest) return send(res, 404, { error: 'unknown api' });
@@ -1542,6 +1552,9 @@ async function handle(req, res, ctx = HOME) { // eslint-disable-line complexity
       if (wantsWebp && !wp) webp.enqueue(tp, tname, 'thumb', true);
       return sendMem(req, res, hit, 'image/jpeg', rawCache, 'Accept');
     }
+    if (cfg.directOnly) {
+      return fs.existsSync(tp) ? serveFile(req, res, tp, { cache: 'max-age=604800', memo: true, vary: 'Accept' }) : send(res, 404, 'Not found');
+    }
     const file = await episodeThumb(f);
     if (!file) return send(res, 404, 'Not found');
     if (!wp) webp.enqueue(file, tname, 'thumb', wantsWebp);
@@ -1713,18 +1726,24 @@ async function main() {
     console.error('\nffmpeg/ffprobe not found. Install it (in PowerShell):  winget install Gyan.FFmpeg\nthen close and reopen this window.\n');
     process.exit(1);
   }
-  const enc = await ff.detectEncoder();
-  await ff.detectFilters();
-  console.log(`[ffmpeg] video encoder for rare formats: ${enc || 'none found (rare formats will play at 1080p)'}`);
+  if (cfg.directOnly) {
+    console.log('[mode] directOnly: on — direct file playback and text subtitle processing only (no conversions, remuxing, OCR, or seek previews)');
+  } else {
+    const enc = await ff.detectEncoder();
+    await ff.detectFilters();
+    console.log(`[ffmpeg] video encoder for rare formats: ${enc || 'none found (rare formats will play at 1080p)'}`);
+  }
   lib = new Library(cfg);
   jobs = new Jobs(cfg, lib);
   jobs.partyActive = () => !!(party && party.party);
   replacer = new Replacer(cfg, lib, jobs);
   jobs.replacer = replacer;
-  // Every new file is checked for damage before anything else uses it (lib/check.js)
-  jobs.checks = new Checks(cfg, () => jobs.streamingRecently());
-  arriving.checks = jobs.checks;
-  jobs.checks.watch(lib, jobs, held);
+  if (!cfg.directOnly) {
+    // Every new file is checked for damage before anything else uses it (lib/check.js)
+    jobs.checks = new Checks(cfg, () => jobs.streamingRecently());
+    arriving.checks = jobs.checks;
+    jobs.checks.watch(lib, jobs, held);
+  }
   styled = new Styled(cfg);
   jobs.styled = styled;
   dropped = new Dropped(cfg, lib, jobs);
@@ -1763,9 +1782,13 @@ async function main() {
   });
   lib.on('id-migrated', (oldId, newId) => { if (remote) remote.migrateProgress(oldId, newId); });
   lib.on('changed', pushLibrary);
-  lib.on('changed', () => warmThumbs());
-  warmThumbs(3 * 60e3);
-  lib.on('changed', () => { warmImages(60e3); triggerWebp(45e3); });
+  if (!cfg.directOnly) {
+    lib.on('changed', () => warmThumbs());
+    warmThumbs(3 * 60e3);
+    lib.on('changed', () => { warmImages(60e3); triggerWebp(45e3); });
+  } else {
+    lib.on('changed', () => warmImages(60e3));
+  }
 
   const server = http.createServer((req, res) => handle(req, res).catch((e) => { console.error(e); if (!res.headersSent) send(res, 500, { error: e.message }); }));
   server.on('connection', (sock) => sock.setNoDelay(true));

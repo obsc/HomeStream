@@ -68,6 +68,7 @@ Edit `config.json` for the target host (never commit `config.json`):
   "language": "en-US",
   "subtitleLanguages": "all",
   "fetchSubtitles": false,
+  "directOnly": false,
   "optimize": "cache",
   "replaceAfterMinutes": 0,
   "cacheDir": "",
@@ -86,7 +87,8 @@ Edit `config.json` for the target host (never commit `config.json`):
 | `language` | `"en-US"` | Metadata language |
 | `subtitleLanguages` | `"all"` or `["en", "es"]` | Subtitle languages shown in the player menu (`"all"` shows every language) |
 | `fetchSubtitles` | `false` | Opt-in background online subtitle lookup (local sidecar/embedded subtitles always work) |
-| `optimize` | `"cache"` / `"replace"` / `"off"` | `"cache"` builds lossless iPhone-ready MP4 copies in `data/optimized/`; `"replace"` remuxes MKVs to MP4 in place; `"off"` disables background prep (best for low-disk/Pi setups) |
+| `directOnly` | `false` (`true` on Raspberry Pi) | Bare-minimum mode: direct file playback + text subtitle processing only. Disables live transcoding/remuxing, background prep/replace, PGS OCR, clip conversion, WebP/thumb decoding, full-file damage scans, and seek previews (also via `--direct-only` or `HOMESTREAM_DIRECT_ONLY=1`). |
+| `optimize` | `"cache"` / `"replace"` / `"off"` | `"cache"` builds lossless iPhone-ready MP4 copies in `data/optimized/`; `"replace"` remuxes MKVs to MP4 in place; `"off"` disables background prep (forced to `"off"` when `directOnly: true`) |
 | `cacheLimitGB` | `300` (or `20` on small drives) | Max disk space for prepared copies before LRU cleanup |
 | `minFreeGB` | `50` | Minimum free space to preserve on disk |
 | `allowSoftwareTranscode` | `false` (`true` if no GPU) | Enables `libx264` CPU fallback when no hardware encoder is detected |
@@ -125,7 +127,8 @@ Wants=network-online.target
 [Service]
 Type=simple
 WorkingDirectory=/opt/HomeStream
-ExecStart=/usr/bin/node /opt/HomeStream/server.js
+# Append --direct-only (or set "directOnly": true in config.json) on Raspberry Pi / low-power hosts
+ExecStart=/usr/bin/node /opt/HomeStream/server.js --direct-only
 Restart=on-failure
 RestartSec=3
 Environment=NODE_ENV=production

@@ -571,7 +571,7 @@
         AUD.settleUntil = Date.now() + 1500;
         applyAudioPick();
         setTimeout(() => {
-          if (S.plan !== plan || !AUD.inband || browserTrack(AUD.sel)) return;
+          if (S.plan !== plan || !AUD.inband || plan.directOnly || browserTrack(AUD.sel)) return;
           // Safari didn't expose this file's tracks as expected: fall back to a single-track stream.
           S.noPickAudio.add(S.fileId);
           if (S.data && S.data.state && S.data.state.fileId === S.fileId) {
@@ -615,6 +615,11 @@
   function onError() {
     const st = S.data && S.data.state; const plan = S.plan;
     if (!st || !plan || S.fileId == null) return; // nothing playing, or a new stream is already being asked for
+    if (plan.directOnly) {
+      S.failedFile = st.fileId; $('#wait').hidden = false; $('#spin').hidden = true;
+      $('#wait-text').textContent = 'This device can\'t play this file directly (direct-only mode is enabled).';
+      return;
+    }
     // Same fallbacks as the main app: a file the device refuses is played as a stream; a whole-title stream it refuses as a growing one.
     if (plan.kind === 'file' && !S.gotMeta && !S.noDirect.has(st.fileId)) { S.noDirect.add(st.fileId); S.fileId = null; return; }
     if (plan.whole && !S.noWhole.has(st.fileId)) { S.noWhole.add(st.fileId); S.fileId = null; return; }
@@ -924,7 +929,7 @@
       const track = AUD.tracks[want];
       if (AUD.inband && track && track.ok !== false) {
         AUD.sel = want; S.audio = track.index; renderAudioBtn();
-      } else if (track && S.data && S.data.state && S.data.state.fileId === S.fileId) {
+      } else if (!plan.directOnly && track && S.data && S.data.state && S.data.state.fileId === S.fileId) {
         AUD.sel = want; S.audio = track.index; renderAudioBtn();
         setTimeout(() => { if (S.plan === plan && S.data && S.data.state && S.data.state.fileId === S.fileId) loadFile(S.data.state, { start: expected(), audio: track.index, force: true }); }, 0);
         return true;
@@ -941,6 +946,7 @@
     if (AUD.inband && a.ok !== false && enableAudio(i)) {
       AUD.sel = i; S.audio = a.index; renderAudioBtn(); showToast(`Audio: ${audioTrackText(a)}`); return;
     }
+    if (S.plan.directOnly) { showToast('Audio conversion is disabled in direct-only mode'); return; }
     if (!S.data || !S.data.state) return;
     AUD.sel = i; S.audio = a.index; AUD.fixed = S.fileId || ''; renderAudioBtn();
     loadFile(S.data.state, { start: expected(), audio: a.index, msg: `Switching to ${audioTrackText(a)}…`, force: true });

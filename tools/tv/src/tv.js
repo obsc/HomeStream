@@ -514,7 +514,7 @@ function showSeason(item, n) {
   if (!s) { track.innerHTML = ''; return; }
   track.innerHTML = s.episodes.map((e) => {
     const p = e.progress; const pos = p && !p.finished ? p.position : 0;
-    return `<div class="card ep fx" data-id="${esc(e.id)}"><div class="ep-img"><img src="${esc(abs(e.still))}" alt="">${p && p.finished ? `<span class="seen">${ICON.check}</span>` : ''}${progressBar(pos, e.duration)}</div>
+    return `<div class="card ep fx" data-id="${esc(e.id)}"><div class="ep-img">${e.still ? `<img src="${esc(abs(e.still))}" alt="">` : ''}${p && p.finished ? `<span class="seen">${ICON.check}</span>` : ''}${progressBar(pos, e.duration)}</div>
       <div class="ep-label"><b>${e.season === 0 ? 'Special' : e.episode}. </b>${esc(e.title || `Episode ${e.episode}`)}</div><div class="ep-dur">${esc(fmtRuntime(Math.round((e.duration || 0) / 60)))}</div></div>`;
   }).join('');
   track._x = 0; slide(track, 'x', 0);
@@ -947,6 +947,10 @@ function openEngine(url, token) {
 }
 function onEngineError(e) {
   clog('engine-error', { e: String(e).slice(0, 200), kind: P.plan && P.plan.kind, mode: P.plan && P.plan.mode, retried: P.retried });
+  if (P.plan && P.plan.directOnly) {
+    playerError('This TV cannot play this file directly.', 'Direct-only mode is enabled on the server.');
+    return;
+  }
   // The TV refused the file as it is: ask for a converted stream instead, from where we were.
   if (P.plan && P.plan.kind === 'file' && P.retried < 1) {
     const at = P.ready ? currentPos() : P.pos;
@@ -1470,7 +1474,8 @@ function applyInbandAudio() {
 }
 function openAudioPanel() {
   const a = P.plan.audio;
-  const rows = a.tracks.map((t, i) => ({ label: t.name, detail: `${t.detail || ''}${t.ok ? '' : ' (converted for this TV)'}`, on: i === P.audioIdx }));
+  const directOnly = !!(P.plan && P.plan.directOnly);
+  const rows = a.tracks.map((t, i) => ({ label: t.name, detail: `${t.detail || ''}${t.ok ? '' : directOnly ? ' (unsupported in direct-only mode)' : ' (converted for this TV)'}`, on: i === P.audioIdx }));
   openPanel('Audio', rows, (i) => {
     if (i === P.audioIdx) return;
     rememberAudio(i);
@@ -1482,6 +1487,7 @@ function openAudioPanel() {
         try { ENGINE.selectAudio(t.index); P.audioIdx = i; renderControls(); return; } catch (e) { clog('audio-select-failed', { e: String(e) }); }
       }
     }
+    if (directOnly) { toast('Audio conversion is disabled in direct-only mode'); return; }
     // a new stream with that track (converted if the TV can't play it)
     const at = currentPos();
     saveProgress(false);
@@ -1514,7 +1520,7 @@ function onEnded() {
   if (!n) { closePlayer(); return; }
   const box = $('#upnext');
   let left = 10;
-  box.innerHTML = `<div class="un-img"><img src="${esc(abs(n.still))}" alt=""></div><div class="un-text"><small>Next episode</small><b>${esc(`S${n.season}:E${n.episode}`)} · ${esc(n.title || '')}</b>
+  box.innerHTML = `<div class="un-img">${n.still ? `<img src="${esc(abs(n.still))}" alt="">` : ''}</div><div class="un-text"><small>Next episode</small><b>${esc(`S${n.season}:E${n.episode}`)} · ${esc(n.title || '')}</b>
     <div class="nav-row"><div class="btn primary fx" data-act="go">${ICON.play}<span>Play now <small class="count">${left}</small></span></div><div class="btn fx" data-act="stop"><span>Back to episodes</span></div></div></div>`;
   box.classList.add('on');
   P.upNext = true;

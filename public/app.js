@@ -964,6 +964,11 @@
 
   async function onVideoError() {
     if (!P.fileId) return;
+    if (P.plan && P.plan.directOnly) {
+      const err = video.error;
+      showMsg(`This device can’t play this file directly${err ? ` (code ${err.code})` : ''}.<br><small>Direct-only mode is enabled on the server (no live conversion).</small>`);
+      return;
+    }
     // The device refused the file itself (e.g. an iPhone turning down a converted MP4): play it as a stream instead.
     if (P.plan && P.plan.kind === 'file' && !P.gotMeta && !P.noDirect.has(P.fileId)) {
       P.noDirect.add(P.fileId);
@@ -1115,7 +1120,7 @@
   function startPicCheck(plan) {
     clearInterval(PIC.timer); hidePicChip();
     const codec = plan.sent && plan.sent.video;
-    if (!ANDROID || P.airplay || !['hevc', 'av1'].includes(codec)) return;
+    if (!ANDROID || P.airplay || plan.directOnly || !['hevc', 'av1'].includes(codec)) return;
     const cv = document.createElement('canvas'); cv.width = 32; cv.height = 18;
     let cx = null; try { cx = cv.getContext('2d', { willReadFrequently: true }); } catch { /* */ }
     let base = null; const lum = []; let seen = false;
@@ -1390,7 +1395,7 @@
     if (want !== undefined && want !== AUD.sel && AUD.fixed !== P.fileId) {
       AUD.fixed = P.fileId;
       if (inbandNow() && AUD.tracks[want].ok !== false) { AUD.sel = want; P.audio = want; renderAudioButton(); }
-      else { P.audio = want; setTimeout(() => { if (P.plan === plan) loadPlan(P.start); }, 0); return true; }
+      else if (!plan.directOnly) { P.audio = want; setTimeout(() => { if (P.plan === plan) loadPlan(P.start); }, 0); return true; }
     }
     if (!inbandNow()) return false;
     video.addEventListener('loadedmetadata', () => {
@@ -1398,7 +1403,7 @@
       AUD.settleUntil = Date.now() + 1500;
       applyAudioPick();
       setTimeout(() => {
-        if (P.plan !== plan || !inbandNow() || browserTrack(AUD.sel)) return;
+        if (P.plan !== plan || !inbandNow() || plan.directOnly || browserTrack(AUD.sel)) return;
         // Safari didn't list this file's tracks as expected: play a stream holding only the chosen track instead.
         clog('audio-inband-missing', { listed: browserAudio().length, tracks: AUD.tracks.length });
         AUD.noPick.add(P.fileId);
@@ -1452,6 +1457,7 @@
     rememberAudio(i, 'menu');
     if (i === AUD.sel) return;
     if (inbandNow() && a.ok !== false && enableAudio(i)) { AUD.sel = i; P.audio = i; renderAudioButton(); toast(`Audio: ${trackText(a)}`); return; }
+    if (P.plan.directOnly) { toast('Audio conversion is disabled in direct-only mode'); return; }
     // This stream holds one track: get one with the chosen track, from the same moment.
     P.audio = i;
     showMsg(`Switching to ${esc(trackText(a))}…`, true);
@@ -1561,7 +1567,7 @@
       if (wireless === P.airplay) return;
       P.airplay = wireless;
       updateAss(); // the TV gets the video alone: its plain subtitles take over
-      if (!P.plan) return;
+      if (!P.plan || P.plan.directOnly) return;
       const sent = P.plan.sent || {};
       const caps = wireless ? AIRPLAY_CAPS : CAPS;
       const fits = (sent.video === 'h264' || (sent.video === 'hevc' && caps.hevc) || (sent.video === 'av1' && caps.av1))
