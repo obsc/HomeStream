@@ -440,6 +440,8 @@ function renderDetails(item, keepSeason) {
   const saved = (viewer().titles || []).indexOf(item.key) >= 0;
   buttons.push('<div class="btn fx" data-act="save"><span>' + (saved ? 'Remove from My List' : '+ My List') + '</span></div>');
   if (r) buttons.push(`<div class="btn fx" data-act="clear-cw">${ICON.close}<span>Remove from Continue Watching</span></div>`);
+  const movieSeen = !isShow && (item.files || []).some(epSeen);
+  if (!isShow) buttons.push(`<div class="btn fx" data-act="watched">${ICON.check}<span>${movieSeen ? 'Mark not watched' : 'Mark watched'}</span></div>`);
   const file = !isShow && item.files && item.files[0];
   const audioNames = file && file.audio && file.audio.length > 1 ? uniq(file.audio.filter((a) => !a.extra).map((a) => a.name)).join(', ') : '';
   root.innerHTML = `
@@ -454,7 +456,8 @@ function renderDetails(item, keepSeason) {
     </div>
     ${isShow ? `<div class="seasons nav-row" data-keep><div class="track-view"><div class="track">${(item.seasons || []).map((s) => `<div class="pill fx" data-season="${s.number}">${esc(s.name)}</div>`).join('')}</div></div></div>
       <div class="episodes nav-row" data-keep data-pad="0"><div class="track-view"><div class="track"></div></div></div>
-      <div class="ep-info"><div class="ep-title"></div><div class="ep-overview"></div></div>` : ''}`;
+      <div class="ep-info"><div class="ep-title"></div><div class="ep-overview"></div></div>
+      <div class="marks nav-row" data-keep><div class="pill fx" data-mark="one"></div><div class="pill fx" data-mark="all"></div></div>` : ''}`;
   for (const b of $$('.btn', root)) {
     b._enter = () => {
       const act = b.getAttribute('data-act');
@@ -467,6 +470,9 @@ function renderDetails(item, keepSeason) {
           state.stale = true;
           renderDetails(item, state.season);
         }).catch(e => toast(e.message, 2500));
+      }
+      if (act === 'watched') {
+        markWatched(item, item.files.map((f) => f.id), !movieSeen, () => setFocus($('[data-act="watched"]', root)));
       }
       if (act === 'clear-cw') {
         post('/api/progress', { clear: true, itemKey: item.key }).then(() => {
@@ -482,7 +488,7 @@ function renderDetails(item, keepSeason) {
   if (isShow) {
     const seasons = item.seasons || [];
     const want = keepSeason != null ? keepSeason : (resumeFile(item) || firstEpisode(item) || {}).season;
-    const pills = $$('.pill', root);
+    const pills = $$('.seasons .pill', root);
     for (const p of pills) {
       const n = Number(p.getAttribute('data-season'));
       p._onFocus = () => { if (state.season !== n) showSeason(item, n); };
@@ -493,6 +499,45 @@ function renderDetails(item, keepSeason) {
     showSeason(item, seasons[si] ? seasons[si].number : null);
   }
   setFocus($('.btn', root));
+}
+// Watched or not, without playing it. The pills under the episodes act on the episode you came from, or on its whole season.
+const epSeen = (e) => !!(e.progress && e.progress.finished);
+let marking = false;
+function markWatched(item, fileIds, watched, then) {
+  if (marking) return;
+  marking = true;
+  api('/api/progress', { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ fileIds, watched }) })
+    .then(() => api(`/api/item/${encodeURIComponent(item.key)}`)).then((full) => {
+      marking = false;
+      state.stale = true;
+      if (state.screen !== 'details' || !state.item || state.item.key !== item.key || P.open) return;
+      state.item = full;
+      renderDetails(full, state.season);
+      then();
+      toast(watched ? 'Marked as watched' : 'Marked as not watched', 2000);
+    }).catch((e) => { marking = false; toast(e.message, 2500); });
+}
+/** Set up the two pills for a season. Returns what names the first one after the episode in focus. */
+function wireMarks(item, s) {
+  const root = $('#screen-details');
+  const row = $('.episodes', root);
+  const one = $('[data-mark="one"]', root);
+  const all = $('[data-mark="all"]', root);
+  const allSeen = s.episodes.every(epSeen);
+  // the page is drawn again with the new marks: stay on the same episode and the same pill
+  const mark = (ids, watched, which) => {
+    const at = row._idx || 0;
+    markWatched(item, ids, watched, () => {
+      const r = $('.episodes', root);
+      const c = $$('.card', r)[at];
+      if (c) { r._idx = at; scrollRowTo(r, c); c._onFocus(); }
+      setFocus($(`[data-mark="${which}"]`, root));
+    });
+  };
+  all.textContent = allSeen ? 'Mark season not watched' : 'Mark season watched';
+  one._enter = () => { const e = s.episodes[row._idx || 0]; mark([e.id], !epSeen(e), 'one'); };
+  all._enter = () => mark(s.episodes.map((e) => e.id), !allSeen, 'all');
+  return (e) => { one.textContent = `Mark ${e.season === 0 ? 'special' : `E${e.episode}`} ${epSeen(e) ? 'not watched' : 'watched'}`; };
 }
 function uniq(a) { const s = []; for (const x of a) if (s.indexOf(x) < 0) s.push(x); return s; }
 function firstEpisode(item) {
@@ -508,7 +553,7 @@ function resumeFile(item) {
 function showSeason(item, n) {
   const root = $('#screen-details');
   state.season = n;
-  for (const p of $$('.pill', root)) p.classList.toggle('current', Number(p.getAttribute('data-season')) === n);
+  for (const p of $$('.seasons .pill', root)) p.classList.toggle('current', Number(p.getAttribute('data-season')) === n);
   const s = (item.seasons || []).filter((x) => x.number === n)[0];
   const row = $('.episodes', root); const track = $('.track', row);
   if (!s) { track.innerHTML = ''; return; }
@@ -519,9 +564,11 @@ function showSeason(item, n) {
   }).join('');
   track._x = 0; slide(track, 'x', 0);
   const cards = $$('.card', track);
+  const nameMark = wireMarks(item, s);
   cards.forEach((c, i) => {
     const e = s.episodes[i];
     c._onFocus = () => {
+      nameMark(e);
       $('.ep-title', root).textContent = `${e.season === 0 ? 'Special' : `S${e.season}:E${e.episode}`} · ${e.title || `Episode ${e.episode}`}`;
       $('.ep-overview', root).textContent = e.overview || '';
     };

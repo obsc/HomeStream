@@ -38,6 +38,20 @@ test('parseMediaPath strips redundant same-season suffix and handles numbered se
   assert.equal(sw.year, 1977);
 });
 
+test('a numbered set of films in an anime folder is films, and numbered episodes stay episodes', () => {
+  const root = path.join('E:', 'Media');
+  const at = (...p) => parse.parseMediaPath(path.join(root, ...p), root);
+  const film = at('Anime', 'Low Tide', 'Low Tide Movies', '[DB]Low Tide Movie - 02 - Hourou no Umi_-_(Dual Audio_10bit_BD1080p_x265).mp4');
+  assert.equal(film.type, 'movie');
+  assert.equal(film.title, 'Low Tide: Hourou no Umi');
+  assert.deepEqual(film.alts, ['Hourou no Umi', 'Low Tide Movie 2']);
+  const ova = at('Anime', '[Grp] Low Tide (Seasons 1-2 + Movies + OVAs)', '[Grp] Low Tide OVAs', '[Grp] Low Tide OVA04 - The Exiled - 02.mkv');
+  assert.equal(ova.type, 'episode');
+  assert.equal(ova.episode, 2);
+  assert.equal(at('Anime', 'Low Tide', '[Grp] Low Tide - 02 - Hourou.mkv').type, 'episode');
+  assert.equal(at('TV Shows', 'Scary Movie - 02 - Pilot.mkv').type, 'episode');
+});
+
 test('tmdb.pickResult guards unrelated hits (even same year) and respects years on remakes', () => {
   const unrelatedSameYear = [
     { id: 1, title: 'Completely Different Film', original_title: 'Completely Different Film', release_date: '2024-05-01', vote_count: 5000 },

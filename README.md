@@ -60,7 +60,7 @@ Open **Browse** for **Movies**, **TV Shows**, and **Anime** (with matching tabs 
 
 Search ignores accents and punctuation (`spiderman`, `wall e`), accepts words in any order together with a year or genre (`batman 2022`), and also finds a release by its own name (`Shingeki no Kyojin` for *Attack on Titan*).
 
-On a title's page, the check beside an episode marks it watched or not watched; **Mark all as watched** does a whole season, and movies have their own **Mark as watched**. If a title was recognized wrongly, click **Wrong title?** on your home network and pick the right one from the TMDB results.
+On a title's page, the check beside an episode marks it watched or not watched; **Mark all as watched** does a whole season, and movies have their own **Mark as watched**. On the TV, press Down from an episode for the same choices. If a title was recognized wrongly, click **Wrong title?** on your home network and pick the right one from the TMDB results.
 
 Keyboard shortcuts in the player: `Space` or `K` play and pause, `←`/`→` or `J`/`L` skip 10 seconds, `M` mutes, `F` toggles full screen, `S` skips an intro, and `Esc` goes back.
 
