@@ -58,6 +58,8 @@ Open **Manage profiles** in a browser to pick from 30 preset animal portraits, a
 
 Open **Browse** for **Movies**, **TV Shows**, and **Anime** (with matching tabs on Samsung TV). Use the bars under the featured hero to switch titles, hover or focus a poster to play, open details, or toggle **+ My List**, and hover or drag the player seek bar to preview nearby frames before seeking.
 
+Search in the browser finds a title by its displayed name, its file name, or its original and romaji names from TMDB. Romaji spelling variants such as `toukyou`/`tokyo` and `wo`/`o` count as the same. When another name matched, the poster shows it. Samsung TV search uses displayed titles and genres only.
+
 ## Subtitles
 
 Open the subtitle menu during playback to select one language or check two at once for dual subtitles. Every viewer in a Watch Party chooses their own audio and subtitle tracks independently.

@@ -24,7 +24,7 @@ HomeStream is a **zero-npm-dependency Node.js** personal media server (`server.j
 | `lib/remote.js` | Outside-the-home HTTPS (HTTP/2 + HTTP/1.1) server on port `8443`, Let's Encrypt ACME (`lib/acme.js`), DuckDNS, UPnP (`lib/upnp.js`), user accounts |
 | `lib/tv.js` | Samsung Tizen AVPlay streaming adapter (MPEG-TS live remux/transcode + TV CORS) |
 | `public/tokens.css` | Shared palette, navigation, and interaction styles. The party room loads the same file through `/party/tokens.css`. |
-| `public/` | Web/mobile SPA (`index.html`, `app.js`, `style.css`, `subs-core.js`, `emotes.js`) + Watch Party room (`public/party/`) + Samsung TV UI (`public/tv/`) |
+| `public/` | Web/mobile SPA (`index.html`, `app.js`, `style.css`, `subs-core.js`, `search-core.js`, `emotes.js`) + Watch Party room (`public/party/`) + Samsung TV UI (`public/tv/`) |
 | `tools/` | Optional utilities: `fetch-7tv.js`, `convert-universal.js`, `crop-detect.js`, `tray/`, `tv/` |
 
 ---
@@ -217,6 +217,11 @@ Check [Control Center](http://localhost:8420/control) on the host for playback, 
 - HomeStream auto-detects added/deleted files. To force a rescan on LAN:
   - Use `POST /api/rescan` from the home origin (`http://<lan-ip>:8420`), or restart the server.
 - To fix a mismatched title in the UI: open the title's Details page on LAN → click **Wrong title? / Fix the title** → enter exact title + release year.
+
+### Search by Japanese or Romaji Name
+- Web search (`public/search-core.js`) matches the displayed title and `names` in `/api/library`: file and folder titles, TMDB's original name, and TMDB's alternative titles for Japan.
+- Titles matched before this was added get their TMDB names in the background after the next restart (one request each). Failed requests are retried after a later scan.
+- `names` also reaches the Samsung TV app, but its own search (`tools/tv/src/tv.js`) doesn't use it yet. `search-core.js` avoids post-Chrome-56 features so the TV build can `require` it.
 
 ### Enabling Outside-the-Home Sharing (HTTPS + HTTP/2)
 1. Open HomeStream from a LAN browser and click **Sharing** (top-right antenna icon).

@@ -421,7 +421,7 @@ function baseSummary(item, files) {
     key: item.key, type: item.type, category: item.type === 'show' && m.anime ? 'anime' : item.type,
     // Movies / TV Shows tabs' Animated row: TMDB genre Animation, excluding Japanese anime series (which have their own tab).
     animated: (m.genres || []).includes('Animation') && !m.anime,
-    title: m.title || item.title, year: m.year || item.year,
+    title: m.title || item.title, names: lib.searchNames(item, files), year: m.year || item.year,
     overview: m.overview || '', tagline: m.tagline || '', genres: m.genres || [],
     score: m.score ? Math.round(m.score * 10) / 10 : null, votes: m.votes || 0, certification: m.certification || null,
     runtime: m.runtime || (item.type === 'movie' ? Math.round(best.probe.duration / 60) : null),
@@ -502,6 +502,7 @@ function compactLibraryItem(pub) {
     key: pub.key, type: pub.type, category: pub.category, title: pub.title,
     genres: pub.genres, addedAt: pub.addedAt, badges,
   };
+  if (pub.names.length) o.names = pub.names;
   if (pub.year) o.year = pub.year;
   if (pub.overview) o.overview = pub.overview;
   if (pub.score != null) o.score = pub.score;
@@ -1588,6 +1589,7 @@ async function handle(req, res, ctx = HOME) { // eslint-disable-line complexity
       ['/emotes.css', path.join(PUBLIC, 'emotes.css')],
       ['/subs-core.js', path.join(PUBLIC, 'subs-core.js')],
       ['/emotes.js', path.join(PUBLIC, 'emotes.js')],
+      ['/search-core.js', path.join(PUBLIC, 'search-core.js')],
       ['/app.js', path.join(PUBLIC, 'app.js')],
     ], [['window.__hlsV', path.join(PUBLIC, 'vendor', 'hls.min.js')]]);
     return send(res, 200, s.buf, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache', ETag: s.etag });
@@ -1843,7 +1845,7 @@ async function main() {
   warmImages(2e3);
   triggerWebp(5e3);
   // Pre-warm Brotli static bundles asynchronously so the very first outside visitor never pays compression latency
-  for (const rel of ['app.js', 'style.css', 'subs-core.js', 'subs.css', 'emotes.js', 'emotes.css', 'vendor/hls.min.js', 'party/room.js', 'party/room.css']) {
+  for (const rel of ['app.js', 'style.css', 'subs-core.js', 'subs.css', 'search-core.js', 'emotes.js', 'emotes.css', 'vendor/hls.min.js', 'party/room.js', 'party/room.css']) {
     const f = path.join(PUBLIC, rel);
     fs.promises.stat(f).then((st) => zippedFile(f, st, 'br')).catch(() => {});
   }
