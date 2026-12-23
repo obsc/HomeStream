@@ -421,7 +421,9 @@ function baseSummary(item, files) {
     key: item.key, type: item.type, category: item.type === 'show' && m.anime ? 'anime' : item.type,
     // Movies / TV Shows tabs' Animated row: TMDB genre Animation, excluding Japanese anime series (which have their own tab).
     animated: (m.genres || []).includes('Animation') && !m.anime,
-    title: m.title || item.title, year: m.year || item.year,
+    // TMDB gives a remake and its original the same name, so a show named with its year keeps both
+    title: item.type === 'show' && item.year ? `${item.title} (${item.year})` : m.title || item.title,
+    year: m.year || item.year,
     overview: m.overview || '', tagline: m.tagline || '', genres: m.genres || [],
     score: m.score ? Math.round(m.score * 10) / 10 : null, votes: m.votes || 0, certification: m.certification || null,
     runtime: m.runtime || (item.type === 'movie' ? Math.round(best.probe.duration / 60) : null),

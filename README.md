@@ -32,7 +32,7 @@ Start the server with `node server.js`, then open `http://localhost:8420` on the
 
 ### Organize your files
 
-HomeStream watches subfolders recursively and waits for downloads to settle before indexing. A release year helps match movies. For series, use `S01E02` markers or numbered files inside a season folder (`Season 01/01 - Pilot.mkv`). If a title matches the wrong release, open its details on your home network and click **Wrong title?**.
+HomeStream watches subfolders recursively and waits for downloads to settle before indexing. A release year helps match movies. To keep a remake apart from the original show, put each series' premiere year on all of its files (`Show (1999) - S01E01.mkv`, `Show (2024) - S01E01.mkv`). For series, use `S01E02` markers or numbered files inside a season folder (`Season 01/01 - Pilot.mkv`). If a title matches the wrong release, open its details on your home network and click **Wrong title?**.
 
 ```text
 Media/
