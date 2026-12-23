@@ -317,15 +317,22 @@ select option { background: var(--bg-2); color: var(--text); }
 .episodes { display: flex; flex-direction: column; }
 .episode {
   display: grid; grid-template-columns: 28px 150px minmax(0, 1fr); gap: 14px; align-items: center; padding: 14px 10px; border-radius: 8px;
-  border-bottom: 1px solid rgba(255,255,255,.08); background: none; border-left: 0; border-right: 0; border-top: 0; text-align: left; width: 100%;
+  background: none; border: 0; text-align: left; flex: 1; min-width: 0;
 }
+.ep-row { display: flex; align-items: center; border-bottom: 1px solid rgba(255,255,255,.08); }
+.ep-mark { flex: none; width: 44px; height: 44px; display: grid; place-items: center; background: none; border: 0; border-radius: 50%; color: #7c7c88; }
+.ep-mark:hover { background: var(--bg-3); color: var(--text); }
+.ep-mark[aria-pressed="true"] { color: var(--good); }
+.season-tools { display: flex; justify-content: flex-end; }
+.season-tools .linkish, #d-watched, #d-fix { min-height: 44px; }
 .episode > :last-child { min-width: 0; overflow-wrap: anywhere; }
 .episode:hover, .episode:focus-visible { background: var(--bg-3); }
 .episode:focus-visible { outline-offset: -3px; }
 .episode .num { font-size: 22px; color: var(--muted); text-align: center; }
 .episode .thumb { position: relative; aspect-ratio: 16 / 9; border-radius: 6px; overflow: hidden; background: var(--bg-3); }
 .episode .thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.episode .thumb .play-glyph { position: absolute; inset: 0; display: grid; place-items: center; font-size: 22px; opacity: 0; transition: opacity .2s; text-shadow: 0 1px 8px #000; }
+.episode .thumb .play-glyph { position: absolute; inset: 0; display: grid; place-items: center; opacity: 0; transition: opacity .2s; filter: drop-shadow(0 1px 4px #000); }
+.episode .thumb .play-glyph .ico { width: 26px; height: 26px; }
 .episode:hover .thumb .play-glyph, .episode:focus-visible .thumb .play-glyph { opacity: 1; }
 .episode .ep-head { display: flex; justify-content: space-between; gap: 12px; font-weight: 700; }
 .episode .ep-head span { color: var(--muted); font-weight: 500; white-space: nowrap; }
@@ -339,6 +346,22 @@ select option { background: var(--bg-2); color: var(--text); }
 .version { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; font-size: 13px; color: var(--muted); }
 .linkish { background: none; border: 0; color: var(--muted); text-decoration: underline; padding: 6px 0; min-height: 32px; font-size: 13px; }
 .linkish:hover { color: var(--text); }
+/* "Wrong title?": search TMDB and pick from a list */
+.fix { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; margin-top: 18px; }
+.fix label { display: grid; gap: 4px; font-size: 13px; color: var(--muted); }
+.fix-title { flex: 1 1 220px; }
+.fix-year { width: 84px; }
+.fix input { width: 100%; height: 44px; padding: 0 12px; border: 1px solid var(--line); border-radius: 8px; background-color: var(--bg-3); color: var(--text); font: inherit; font-size: 16px; }
+.fix-status { margin: 12px 0 8px; color: var(--muted); }
+.fix-list { display: grid; gap: 4px; justify-items: start; }
+.fix-pick { display: grid; grid-template-columns: 56px minmax(0, 1fr); gap: 14px; align-items: center; width: 100%; padding: 8px; border: 0; border-radius: 8px; background: none; text-align: left; }
+.fix-pick:hover, .fix-pick:focus-visible { background: var(--bg-3); }
+.fix-pick:disabled { opacity: .5; }
+.fix-pick small { display: block; color: var(--muted); font-size: 13px; }
+.fix-art { aspect-ratio: 2 / 3; border-radius: 6px; overflow: hidden; background: var(--bg-3); }
+.fix-art img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.fix-text { color: var(--muted); font-size: 13px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.fix-list .linkish { min-height: 44px; text-align: left; }
 .prep-note { font-size: 13px; color: var(--muted); margin-top: 10px; }
 
 /* ---------- player ---------- */

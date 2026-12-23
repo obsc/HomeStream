@@ -38,7 +38,7 @@
     } catch (e) { toast(e.message); }
     finally { savingTitle = false; }
   }
-  const scoped = url => profile && /^\/api\/(library|item|progress)\b/.test(url) ? url + '?profile=' + encodeURIComponent(profile) : url;
+  const scoped = url => profile && /^\/api\/(library|item|progress)\b/.test(url) ? url + (url.includes('?') ? '&' : '?') + 'profile=' + encodeURIComponent(profile) : url;
   async function api(url, opts) { return apiRes(await fetch(scoped(url), opts)); }
   const isOutside = () => !!(state.lib && state.lib.me && state.lib.me.remote);
   const post = (url, data) => api(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) });
@@ -109,6 +109,7 @@
   const ICON_INFO = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.2" fill="none" stroke="currentColor" stroke-width="2"/><path fill="currentColor" d="M11 10.5h2V17h-2zM12 6.6a1.3 1.3 0 1 1 0 2.6 1.3 1.3 0 0 1 0-2.6z"/></svg>';
   const ICON_RESTART = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3M4.5 4v4h4"/></svg>';
 
+  const ICON_CHECK = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
   const ICON_CLOSE = '<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" d="M6 6l12 12M18 6L6 18"/></svg>';
 
   function wideCard(it, eager = false) {
@@ -337,6 +338,31 @@
     controlButton.innerHTML = '<svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="#89e0c4" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M2 12h5l3-8 4 16 3-8h5"/></svg>';
     $('#app').append(controlButton, clipsButton);
   }
+  // Search ignores capitals, accents and punctuation ("spiderman", "pokemon", "wall e"), takes the words in any order and
+  // together with a genre or year ("batman 2008"), and knows a release's own name ("Shingeki no Kyojin" for Attack on
+  // Titan). Best matches first: the title starts with it, a word of the title does, it is somewhere in the title, the rest.
+  const plainText = (s) => String(s == null ? '' : s).toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f'’]/g, '').replace(/&/g, ' and ')
+    .replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+  function searchItems(items, query) {
+    const raw = query.toLowerCase();
+    const q = plainText(query);
+    if (!q) return items.filter((i) => i.title.toLowerCase().includes(raw));
+    const words = q.split(' ');
+    const joined = q.replace(/ /g, '');
+    const has = (name, word) => name.includes(word) || (word.length > 2 && name.replace(/ /g, '').includes(word));
+    const score = (i) => {
+      const title = plainText(i.title);
+      if (title.startsWith(q)) return 5;
+      if (` ${title}`.includes(` ${q}`)) return 4;
+      if (title.includes(q) || title.replace(/ /g, '').includes(joined)) return 3;
+      const names = [title, ...(i.aka || []).map(plainText)];
+      if (names.some((n) => words.every((w) => has(n, w)) || n.replace(/ /g, '').includes(joined))) return 2;
+      const rest = [...i.genres.map(plainText), String(i.year || '')];
+      return words.every((w) => names.some((n) => has(n, w)) || rest.some((r) => r.includes(w))) || rest.some((r) => r.includes(q)) ? 1 : 0;
+    };
+    return items.map((item) => ({ item, n: score(item) })).filter((x) => x.n).sort((a, b) => b.n - a.n).map((x) => x.item);
+  }
+
   function render() {
     if (!state.lib) return;
     updateClipsButton();
@@ -357,8 +383,7 @@
     }
     empty.hidden = true;
     if (state.query) {
-      const q = state.query.toLowerCase();
-      const hits = items.filter((i) => i.title.toLowerCase().includes(q) || i.genres.some((g) => g.toLowerCase().includes(q)) || String(i.year || '').includes(q));
+      const hits = searchItems(items, state.query);
       rowsEl.innerHTML = `<div class="row"><h2>${hits.length ? `Results for “${esc(state.query)}”` : `Nothing matches “${esc(state.query)}”`}</h2><div class="grid">${hits.map((it) => posterCard(it)).join('')}</div></div>`;
     } else {
       const rows = state.view === 'list' ? [] : rowsForView();
@@ -455,7 +480,7 @@
     const file = it.files && it.files[0];
     const tech = file ? fileTech(file) : '';
     sheet.innerHTML = `
-      <button class="sheet-close" data-close aria-label="Close">✕</button>
+      <button class="sheet-close" data-close aria-label="Close">${ICON_CLOSE}</button>
       <div class="sheet-hero ${it.backdrop ? '' : 'no-art'}" style="${it.backdrop ? `background-image:url('${esc(it.backdrop)}')` : `background:${fallbackBg(it)}`}">
         <div>
           ${it.logo ? `<img class="hero-logo" src="${esc(it.logo)}" alt="${esc(it.title)}">` : `<h1>${esc(it.title)}</h1>`}
@@ -471,12 +496,14 @@
             <p>${esc(it.overview || (it.matched ? '' : 'No description yet.'))}</p>
           </div>
           <div class="side">
+            ${it.type === 'movie' ? `<p><button class="linkish" id="d-watched">${movieWatched(it) ? 'Mark as not watched' : 'Mark as watched'}</button></p>` : ''}
             ${it.genres.length ? `<p><b>Genres:</b> ${esc(it.genres.join(', '))}</p>` : ''}
             ${tech}
             ${audioLine(it)}
             ${isOutside() ? '' : `<p><button class="linkish" id="d-fix">${it.matched ? 'Wrong title?' : 'Not recognized? Fix the title'}</button></p>`}
           </div>
         </div>
+        <div id="d-fix-panel" hidden></div>
         ${it.type === 'movie' && it.files.length > 1 ? `<h3>Versions</h3><div class="versions">${it.files.map((f) => `<div class="version"><button class="btn btn-ghost btn-icon" data-version="${f.id}" aria-label="Play this version">${ICON_PLAY}</button>${badgesHtml(f.badges)} ${esc(f.name)} · ${fmtSize(f.size)}</div>`).join('')}</div>` : ''}
         ${it.type === 'show' ? seasonsHtml(it) : ''}
         ${prepNote(it)}
@@ -498,7 +525,30 @@
     const sel = $('#d-season');
     if (sel) sel.onchange = () => { $$('.episodes', sheet).forEach((el) => { el.hidden = el.dataset.season !== sel.value; }); };
     if ($('#d-fix')) $('#d-fix').onclick = () => fixMatch(it);
+    if ($('#d-watched')) $('#d-watched').onclick = () => markWatched(it, it.files.map((f) => f.id), !movieWatched(it), '#d-watched');
+    $$('[data-mark]', sheet).forEach((b) => { b.onclick = () => markWatched(it, [b.dataset.mark], b.getAttribute('aria-pressed') !== 'true', `[data-mark="${b.dataset.mark}"]`); });
+    $$('[data-mark-season]', sheet).forEach((b) => {
+      const eps = it.seasons.find((s) => String(s.number) === b.dataset.markSeason).episodes;
+      b.onclick = () => markWatched(it, eps.map((e) => e.id), !eps.every(epWatched), `[data-mark-season="${b.dataset.markSeason}"]`);
+    });
     return true;
+  }
+
+  const epWatched = (e) => !!(e.progress && e.progress.finished);
+  const movieWatched = (it) => it.files.some(epWatched);
+  /** Watched or not, without playing it (seen elsewhere, or marked by mistake). The page is drawn again where it was. */
+  async function markWatched(it, fileIds, watched, focus) {
+    const sel = $('#d-season');
+    const season = sel ? Number(sel.value) : undefined;
+    const top = $('#modal').scrollTop;
+    try { await post('/api/progress', { fileIds, watched }); } catch (e) { toast(e.message); return; }
+    itemCache.clear();
+    loadLibrary().catch(() => {});
+    if (state.detailsKey !== it.key || !await openDetails(it.key, season)) return;
+    $('#modal').scrollTop = top;
+    const b = $(`#sheet ${focus}`);
+    if (b) b.focus({ preventScroll: true });
+    toast(watched ? 'Marked as watched' : 'Marked as not watched');
   }
 
   // The languages a title can be heard in, when there's a choice (the player's Audio button switches between them).
@@ -525,13 +575,14 @@
     const select = seasons.length > 1
       ? `<select id="d-season" aria-label="Season">${seasons.map((s) => `<option value="${s.number}" ${s.number === current ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select>`
       : `<span style="font-size:15px;color:var(--muted)">${esc(seasons[0].name)}</span>`;
-    return `<h3>Episodes ${select}</h3>${seasons.map((s) => `<div class="episodes" data-season="${s.number}" ${s.number === current ? '' : 'hidden'}>${s.episodes.map((e) => {
+    return `<h3>Episodes ${select}</h3>${seasons.map((s) => `<div class="episodes" data-season="${s.number}" ${s.number === current ? '' : 'hidden'}><div class="season-tools"><button class="linkish" data-mark-season="${s.number}">${s.episodes.every(epWatched) ? 'Mark all as not watched' : 'Mark all as watched'}</button></div>${s.episodes.map((e) => {
       const pct = e.progress ? (e.progress.finished ? 100 : Math.round((e.progress.position / e.duration) * 100)) : 0;
-      return `<button class="episode" data-episode="${e.id}">
+      const seen = epWatched(e);
+      return `<div class="ep-row"><button class="episode" data-episode="${e.id}">
         <span class="num">${e.episode}</span>
-        <span class="thumb" style="background:${fallbackBg(it)}">${e.still ? `<img loading="lazy" decoding="async" src="${esc(e.still)}" alt="">` : ''}<span class="play-glyph">▶</span>${pct ? `<span class="bar"><i style="width:${pct}%"></i></span>` : ''}</span>
+        <span class="thumb" style="background:${fallbackBg(it)}">${e.still ? `<img loading="lazy" decoding="async" src="${esc(e.still)}" alt="">` : ''}<span class="play-glyph">${ICON_PLAY}</span>${pct ? `<span class="bar"><i style="width:${pct}%"></i></span>` : ''}</span>
         <span><span class="ep-head">${esc(e.title)}<span>${fmtTime(e.duration)}</span></span><p>${esc(e.overview)}</p><span class="tech">${badgesHtml(e.badges)}</span></span>
-      </button>`;
+      </button><button class="ep-mark" data-mark="${e.id}" aria-pressed="${seen}" aria-label="Episode ${e.episode} watched" title="${seen ? 'Mark as not watched' : 'Mark as watched'}">${ICON_CHECK}</button></div>`;
     }).join('')}</div>`).join('')}`;
   }
 
@@ -547,16 +598,51 @@
     return '';
   }
 
-  async function fixMatch(it) {
-    const title = prompt('What is the correct title?', it.title);
-    if (!title) return;
-    const year = prompt('Release year (optional, helps find the right one)', it.year || '');
-    try {
-      toast('Looking it up…');
-      const r = await post(`/api/item/${encodeURIComponent(it.key)}/rematch`, { title, year: year ? Number(year) : null, type: it.type });
-      await loadLibrary();
-      openDetails(r.key);
-    } catch (e) { toast(e.message); }
+  /** "Wrong title?": TMDB's own list for a name, with posters, to pick the right one from. */
+  function fixMatch(it) {
+    const panel = $('#d-fix-panel');
+    if (!panel.hidden) { panel.hidden = true; return; }
+    panel.hidden = false;
+    panel.innerHTML = `<form class="fix"><label class="fix-title">Title<input name="title" maxlength="200" required autocomplete="off" enterkeyhint="search"></label>
+      <label class="fix-year">Year<input name="year" inputmode="numeric" maxlength="4" autocomplete="off"></label><button class="btn btn-ghost">Search</button></form>
+      <p class="fix-status" role="status"></p><div class="fix-list"></div>`;
+    const form = $('form', panel); const status = $('.fix-status', panel); const list = $('.fix-list', panel);
+    form.elements.title.value = it.title;
+    form.elements.year.value = it.year || '';
+    const wanted = () => ({ title: form.elements.title.value.trim(), year: Number(form.elements.year.value) || null });
+    let asked = 0; let saving = false;
+    const choose = async (pick) => {
+      if (saving) return;
+      saving = true;
+      $$('button', panel).forEach((b) => { b.disabled = true; });
+      status.textContent = 'Changing it and getting the new artwork…';
+      try {
+        const r = await post(`/api/item/${encodeURIComponent(it.key)}/rematch`, { ...pick, type: it.type });
+        itemCache.clear();
+        await loadLibrary();
+        if (state.detailsKey === it.key) openDetails(r.key);
+      } catch (e) { saving = false; status.textContent = e.message; $$('button', panel).forEach((b) => { b.disabled = false; }); }
+    };
+    const search = async () => {
+      const { title, year } = wanted();
+      if (!title) return;
+      const n = ++asked;
+      status.textContent = 'Searching…'; list.innerHTML = '';
+      let matches;
+      try { matches = (await api(`/api/item/${encodeURIComponent(it.key)}/matches?title=${encodeURIComponent(title)}&year=${year || ''}`)).matches; }
+      catch (e) { if (n === asked) status.textContent = e.message; return; }
+      if (n !== asked || saving) return;
+      status.textContent = matches.length ? 'Pick the right one:' : 'Nothing found for that name.';
+      list.innerHTML = matches.map((m, i) => `<button type="button" class="fix-pick" data-pick="${i}"><span class="fix-art">${m.poster ? `<img loading="lazy" referrerpolicy="no-referrer" src="${esc(m.poster)}" alt="">` : ''}</span>
+        <span><b>${esc(m.title)}${m.year ? ` (${m.year})` : ''}</b>${m.original && m.original !== m.title ? `<small>${esc(m.original)}</small>` : ''}<span class="fix-text">${esc(m.overview)}</span></span></button>`).join('')
+        + `<button type="button" class="linkish" data-typed>None of these: use “${esc(title)}” as the title</button>`;
+      $$('[data-pick]', list).forEach((b) => { b.onclick = () => { const m = matches[b.dataset.pick]; choose({ title: m.title, year: m.year, tmdbId: m.tmdbId }); }; });
+      $('[data-typed]', list).onclick = () => choose({ title, year });
+      $$('img', list).forEach((img) => { img.onerror = () => img.remove(); });
+    };
+    form.onsubmit = (e) => { e.preventDefault(); search(); };
+    panel.scrollIntoView({ block: 'nearest' });
+    search();
   }
 
   // Was the last input a key press (keyboard, remote) rather than a tap or click? Focus is only moved for those.
@@ -879,7 +965,7 @@
       const s = document.createElement('script');
       s.src = window.__hlsV ? `/vendor/hls.min.js?v=${window.__hlsV}` : '/vendor/hls.min.js';
       s.onload = resolve;
-      s.onerror = () => { s.remove(); const c = document.createElement('script'); c.src = 'https://cdn.jsdelivr.net/npm/hls.js@1/dist/hls.min.js'; c.onload = resolve; c.onerror = reject; document.head.appendChild(c); };
+      s.onerror = () => { s.remove(); reject(new Error('hls.js did not load')); };
       document.head.appendChild(s);
     });
   }
@@ -1666,11 +1752,14 @@
     if ($('#player').hidden) { if (e.key === 'Escape' && !$('#modal').hidden) closeDetails(); return; }
     if (e.key === 'Escape' && !document.fullscreenElement) { closePlayer(); return; }
     if (e.target && (/^(INPUT|TEXTAREA|SELECT|BUTTON|A)$/.test(e.target.tagName) || e.target.isContentEditable)) return;
-    if (e.key === ' ') { e.preventDefault(); video.paused ? video.play() : video.pause(); }
-    if (e.key === 'ArrowRight') seekTo(currentPosition() + 10);
-    if (e.key === 'ArrowLeft') seekTo(Math.max(0, currentPosition() - 10));
-    if (e.key === 'f' || e.key === 'F') toggleFullscreen();
-    if ((e.key === 's' || e.key === 'S') && P.skipActive && P.skipActive.kind !== 'next') doSkip(P.skipActive);
+    if (e.ctrlKey || e.metaKey || e.altKey) return; // the browser's own shortcuts (Ctrl+F, Alt+Left)
+    const key = e.key.toLowerCase();
+    if (key === ' ' || key === 'k') { e.preventDefault(); video.paused ? video.play() : video.pause(); }
+    if (key === 'arrowright' || key === 'l') seekTo(currentPosition() + 10);
+    if (key === 'arrowleft' || key === 'j') seekTo(Math.max(0, currentPosition() - 10));
+    if (key === 'm') video.muted = !video.muted;
+    if (key === 'f') toggleFullscreen();
+    if (key === 's' && P.skipActive && P.skipActive.kind !== 'next') doSkip(P.skipActive);
   });
   window.addEventListener('pagehide', () => saveProgress(true));
 
@@ -1860,7 +1949,7 @@
   async function openSharing() {
     state.detailsKey = null; SH.shown = null;
     const sheet = $('#sheet');
-    sheet.innerHTML = '<button class="sheet-close" data-close aria-label="Close">✕</button><div class="sheet-body share"><p>Loading…</p></div>';
+    sheet.innerHTML = `<button class="sheet-close" data-close aria-label="Close">${ICON_CLOSE}</button><div class="sheet-body share"><p>Loading…</p></div>`;
     openModal('Sharing');
     try { SH.view = await api('/api/admin/sharing'); } catch (e) { $('.share', sheet).textContent = e.message; return; }
     renderSharing();
@@ -2251,7 +2340,7 @@
   // ----- the panel (top-right button)
   function openParty() {
     state.detailsKey = null;
-    $('#sheet').innerHTML = '<button class="sheet-close" data-close aria-label="Close">✕</button><div class="sheet-body party"></div>';
+    $('#sheet').innerHTML = `<button class="sheet-close" data-close aria-label="Close">${ICON_CLOSE}</button><div class="sheet-body party"></div>`;
     openModal('Watch Party');
     renderParty();
     loadParty().catch(() => {});

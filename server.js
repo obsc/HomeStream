@@ -1,5 +1,6 @@
 'use strict';
 const http = require('http');
+const net = require('net');
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
@@ -515,6 +516,15 @@ function compactLibraryItem(pub) {
   return o;
 }
 
+/** The release's own names where they differ from the title shown ("Shingeki no Kyojin" for Attack on Titan): search finds them too. */
+function otherNames(it, title, files) {
+  const key = (s) => tmdb.norm(s).replace(/ /g, '');
+  const seen = new Set([key(title), '']);
+  const aka = [it.title, ...files.flatMap((f) => [f.parsed.title, ...(f.parsed.alts || [])])]
+    .filter((n) => n && !seen.has(key(n)) && seen.add(key(n))).slice(0, 5);
+  return aka.length ? { aka } : null;
+}
+
 function libraryBase() {
   if (libBaseCache && libBaseCache.v === lib.version) return libBaseCache;
   const entries = [];
@@ -525,7 +535,7 @@ function libraryBase() {
     if (!b) continue;
     const { _best, ...pub } = b;
     staticItems.push(pub);
-    entries.push({ key: it.key, type: it.type, pub: compactLibraryItem(pub), best: _best, files: it.type === 'movie' ? files : null, eps: it.type === 'movie' ? null : episodesOf(it, files) });
+    entries.push({ key: it.key, type: it.type, pub: { ...compactLibraryItem(pub), ...otherNames(it, pub.title, files) }, best: _best, files: it.type === 'movie' ? files : null, eps: it.type === 'movie' ? null : episodesOf(it, files) });
   }
   const staticRows = buildStaticRows(staticItems);
   libBaseCache = { v: lib.version, entries, staticRows };
@@ -683,6 +693,7 @@ function serveItem(req, res, key, ctx = HOME) {
 const THUMBS = cfg.thumbsDir || path.join(cfg.dataDir, 'thumbs');
 const LEGACY_THUMBS = path.join(cfg.dataDir, 'thumbs');
 const thumbJobs = new Map();
+const thumbFails = new Map(); // file id -> when its picture couldn't be made: not tried again on every visit
 const thumbQueue = [];
 let thumbsRunning = 0;
 function thumbNameFor(f) { return `${(lib && lib.relFileId(f)) || f.id}.jpg`; }
@@ -699,6 +710,7 @@ function episodeThumb(f) {
   const out = thumbFileFor(f);
   if (memFiles.has(out) || fs.existsSync(out) || migrateLegacyThumb(f, out)) return Promise.resolve(out);
   if (thumbJobs.has(f.id)) return thumbJobs.get(f.id);
+  if (Date.now() - (thumbFails.get(f.id) || 0) < 6 * 3600e3) return Promise.resolve(null);
   const job = new Promise((resolve) => {
     const run = async () => {
       thumbsRunning++;
@@ -716,6 +728,7 @@ function episodeThumb(f) {
         memWarm(out).catch(() => {});
       } catch (e) {
         try { fs.unlinkSync(tmp); } catch { /* */ }
+        thumbFails.set(f.id, Date.now());
         console.error(`[thumb] ${path.basename(f.path)}: ${(e.stderr || e.message || '').toString().trim().split('\n').pop()}`);
       }
       thumbsRunning--;
@@ -1253,6 +1266,19 @@ function lanPostAllowed(req) {
   return true;
 }
 
+// A web page elsewhere can point its own domain name at this PC's home address and then read Home Stream as if it were that
+// page's own site (DNS rebinding). The home listener therefore answers only to names a home network uses. "allowedHosts" in
+// config.json adds others, for example a name of your own that points at this PC.
+const HOME_NAME = /^[a-z0-9_-]+$|\.(local|lan|home|internal|localdomain|home\.arpa|fritz\.box|ts\.net)$/;
+const refusedHosts = new Set();
+function homeHost(req) {
+  const name = String(req.headers.host || '').toLowerCase().replace(/:\d+$/, '').replace(/^\[|\]$/g, '').replace(/\.$/, '');
+  if (!name || net.isIP(name) || HOME_NAME.test(name) || cfg.allowRemote) return true;
+  if ((cfg.allowedHosts || []).some((h) => String(h).toLowerCase() === name) || (remote && remote.hasAddress() && name === remote.fqdn())) return true;
+  if (!refusedHosts.has(name) && refusedHosts.size < 50) { refusedHosts.add(name); console.log(`[security] refused a visit to "${name.slice(0, 100)}". If that is your own name for this PC, add it to "allowedHosts" in config.json.`); }
+  return false;
+}
+
 // ---------------------------------------------------------------- router
 // ctx: HOME for the home listener; for the outside (HTTPS) listener, lib/remote.js has already checked the sign-in
 // and that the address is one an outside visitor may use, and passes { remote: true, user, role, sid, mediaPrefix }.
@@ -1260,6 +1286,11 @@ async function handle(req, res, ctx = HOME) { // eslint-disable-line complexity
   if (ctx.clip) res.countMedia = countMedia;
   if (ctx.clip) return clips.shared(req, res, ctx.clip, { send, streamRange });
   if (!ctx.remote && !isPrivate(req.socket.remoteAddress) && !cfg.allowRemote) return send(res, 403, 'Home Stream only answers devices on your home network.');
+  if (!ctx.remote) {
+    if (!homeHost(req)) return send(res, 403, 'Home Stream does not know this address. Open it by its home network address, or add this name to "allowedHosts" in config.json.');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Referrer-Policy', 'same-origin');
+  }
   // A Watch Party guest's video and subtitle addresses: /pm/<key>/<media|prep|live|subs|extsubs|fonts|img>/... (lib/party.js).
   // The key is taken out of the address first, so it never reaches the log.
   let guest = null;
@@ -1339,6 +1370,16 @@ async function handle(req, res, ctx = HOME) { // eslint-disable-line complexity
     }
     if (b === 'library') return serveLibrary(req, res, ctx);
     if (b === 'status') return send(res, 200, ctx.remote ? { tmdb: true } : { ...lib.status, tmdb: tmdb.enabled(), directOnly: !!cfg.directOnly, ...(cfg.directOnlyReason ? { directOnlyReason: cfg.directOnlyReason } : {}), jobs: jobs.overview({ brief: flag(q.brief) }), files: Object.keys(lib.db.files).length, items: Object.keys(lib.db.items).length });
+    if (b === 'item' && c && parts[3] === 'matches' && req.method === 'GET') {
+      // What TMDB offers for a name: the list under "Wrong title?"
+      if (ctx.remote || !Remote.homePage(req)) return send(res, 403, { error: 'Not allowed' });
+      const item = lib.item(c);
+      if (!item) return send(res, 404, { error: 'Title not found' });
+      const title = String(q.title || '').trim().slice(0, 200);
+      if (!tmdb.enabled() || !title) return send(res, 200, { matches: [] });
+      try { return send(res, 200, { matches: await tmdb.candidates(item.type, title, Number(q.year) || null) }); }
+      catch (e) { console.error(`[metadata] search: ${e.message}`); return send(res, 502, { error: 'TMDB did not answer. Try again in a moment.' }); }
+    }
     if (b === 'item' && c && req.method === 'GET') return serveItem(req, res, c, ctx);
     if (ctx.remote && !['play', 'progress', 'clientlog', 'stop', 'events'].includes(b)) return send(res, 404, { error: 'unknown api' });
     if (ctx.guest) return send(res, 404, { error: 'unknown api' });
@@ -1346,7 +1387,7 @@ async function handle(req, res, ctx = HOME) { // eslint-disable-line complexity
       if (!Remote.homePage(req) || !/^application\/json\b/i.test(req.headers['content-type'] || '')) return send(res, 403, { error: 'Not allowed' });
       const body = await readBody(req).catch(() => null);
       if (!body || !body.title) return send(res, 400, { error: 'title required' });
-      const key = await lib.rematch(c, String(body.title), Number(body.year) || null, body.type);
+      const key = await lib.rematch(c, String(body.title), Number(body.year) || null, body.type, Number.isSafeInteger(body.tmdbId) && body.tmdbId > 0 ? body.tmdbId : null);
       return send(res, 200, { key });
     }
     if (b === 'play' && c) {
@@ -1366,6 +1407,13 @@ async function handle(req, res, ctx = HOME) { // eslint-disable-line complexity
         if (isGuestUser) remote.clearProgress(watchKey(ctx), keys);
         else lib.clearProgress(keys);
         if (!isGuestUser) pushLibrary();
+        return send(res, 200, { ok: true });
+      }
+      if (typeof body.watched === 'boolean') {
+        const files = [...new Set((Array.isArray(body.fileIds) ? body.fileIds : []).slice(0, 5000).map((id) => lib.file(String(id))))].filter((f) => f && f.probe);
+        if (!files.length) return send(res, 404, { error: 'Title not found' });
+        if (isGuestUser) remote.markWatched(watchKey(ctx), files, body.watched);
+        else { lib.markWatched(files, body.watched); pushLibrary(); }
         return send(res, 200, { ok: true });
       }
       if (isGuestUser) remote.setProgress(watchKey(ctx), String(body.fileId), Number(body.position) || 0, Number(body.duration) || 0);

@@ -90,6 +90,7 @@ Edit `config.json` for the target host (never commit `config.json`):
 | `directOnly` | `"auto"` | `"auto"` enables bare-minimum mode automatically on weak hosts (Raspberry Pi / small Linux ARM SBC ≤ 4 cores, ≤ 2 CPU cores, or ≤ 4 GiB RAM): direct file playback + text subtitle processing only, disabling live transcoding/remuxing, background prep/replace, PGS OCR, clip conversion, WebP/thumb decoding, full-file damage scans, and seek previews. Override with `true`/`false`, `--direct-only`/`--no-direct-only`, or `HOMESTREAM_DIRECT_ONLY=1`/`0`. |
 | `optimize` | `"cache"` / `"replace"` / `"off"` | `"cache"` builds lossless iPhone-ready MP4 copies in `data/optimized/`; `"replace"` remuxes MKVs to MP4 in place; `"off"` disables background prep (forced to `"off"` when `directOnly: true`) |
 | `cacheLimitGB` | `300` (or `20` on small drives) | Max disk space for prepared copies before LRU cleanup |
+| `allowedHosts` | `[]` | Extra host names the LAN listener answers to (others get 403, against DNS rebinding). IPs, single-label names, and `.local`/`.lan`/`.home`/`.internal`/`.ts.net` always work |
 | `minFreeGB` | `50` | Minimum free space to preserve on disk |
 | `allowSoftwareTranscode` | `false` (`true` if no GPU) | Enables `libx264` CPU fallback when no hardware encoder is detected |
 
@@ -216,7 +217,10 @@ Check [Control Center](http://localhost:8420/control) on the host for playback, 
 ### Triggering a Library Rescan or Fixing a Title Match
 - HomeStream auto-detects added/deleted files. To force a rescan on LAN:
   - Use `POST /api/rescan` from the home origin (`http://<lan-ip>:8420`), or restart the server.
-- To fix a mismatched title in the UI: open the title's Details page on LAN → click **Wrong title? / Fix the title** → enter exact title + release year.
+- To fix a mismatched title in the UI: open the title's Details page on LAN → click **Wrong title? / Fix the title** → pick the right entry from the TMDB results (or use the typed title). Later episodes of that show follow the fix.
+
+### Damaged State Files
+- `library.json`, `progress.json`, `profiles.json`, `clips.json`, and the accounts, sessions, settings, and progress under `data/remote/` keep a last good copy as `<name>.bak` (`lib/state.js`). A file damaged by a power cut is set aside as `<name>.bad-<time>` and read from that copy; look for `[state]` lines in the log. To reset one on purpose, stop the server and delete the file; its `.bak` is not restored. Save any new state file through `lib/state.js`.
 
 ### Enabling Outside-the-Home Sharing (HTTPS + HTTP/2)
 1. Open HomeStream from a LAN browser and click **Sharing** (top-right antenna icon).

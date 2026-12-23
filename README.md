@@ -58,6 +58,12 @@ Open **Manage profiles** in a browser to pick from 30 preset animal portraits, a
 
 Open **Browse** for **Movies**, **TV Shows**, and **Anime** (with matching tabs on Samsung TV). Use the bars under the featured hero to switch titles, hover or focus a poster to play, open details, or toggle **+ My List**, and hover or drag the player seek bar to preview nearby frames before seeking.
 
+Search ignores accents and punctuation (`spiderman`, `wall e`), accepts words in any order together with a year or genre (`batman 2022`), and also finds a release by its own name (`Shingeki no Kyojin` for *Attack on Titan*).
+
+On a title's page, the check beside an episode marks it watched or not watched; **Mark all as watched** does a whole season, and movies have their own **Mark as watched**. If a title was recognized wrongly, click **Wrong title?** on your home network and pick the right one from the TMDB results.
+
+Keyboard shortcuts in the player: `Space` or `K` play and pause, `←`/`→` or `J`/`L` skip 10 seconds, `M` mutes, `F` toggles full screen, `S` skips an intro, and `Esc` goes back.
+
 ## Subtitles
 
 Open the subtitle menu during playback to select one language or check two at once for dual subtitles. Every viewer in a Watch Party chooses their own audio and subtitle tracks independently.
@@ -142,6 +148,7 @@ On low-power hosts — Raspberry Pi / small Linux ARM boards (≤ 4 cores), host
 | `optimize` | `"cache"` | `"cache"` builds iPhone-ready MP4 copies; `"off"` converts only on demand; `"replace"` remuxes MKVs to MP4 in place and deletes the original MKV. |
 | `cacheDir` | `""` | Custom directory for prepared copies (defaults to `data/optimized/`). |
 | `cacheLimitGB` / `minFreeGB` | `300` / `50` | Maximum prepared-copy cache size and minimum free drive space. |
+| `allowedHosts` | `[]` | Extra names that may open the LAN address, such as your own domain pointing at this PC. IP addresses, computer names, and `.local`/`.lan`/`.ts.net` names always work. |
 | `clipsDir` | `""` | Custom Game Clips folder (defaults to `Media/Game Clips/`). |
 | `allowSoftwareTranscode` | `false` | Set `true` to enable `libx264` CPU fallback when no GPU encoder is available. |
 | `rescanMinutes` | `10` | Interval between safety-net full library scans. |

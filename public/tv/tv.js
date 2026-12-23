@@ -1717,6 +1717,7 @@ function searchScore(it, q, toks, sq) {
   if (s.t.indexOf(q) === 0) return 4;
   if (toks.every((x) => s.w.some((w) => w.indexOf(x) === 0))) return 3;
   if (s.sq.indexOf(sq) >= 0) return 2;
+  if ((it.aka || []).some((n) => squash(normText(n)).indexOf(sq) >= 0)) return 2; // the release's own name ("Shingeki no Kyojin")
   if (s.g.some((g) => g.indexOf(q) === 0)) return 1;
   return 0;
 }
