@@ -93,7 +93,6 @@
   const cardBackdrop = (u) => (u && u.startsWith('/img/backdrop-') ? `${u}?w=480` : u);
 
   // `entry` (MCU rows): one season of a series, with that season's poster and a "Season 2" label when it has several.
-  // `entry` (optional): { poster, season, label }; the label goes on a band over the poster.
   function posterCard(it, entry, eager = false) {
     const e = entry || {};
     const flags = [];
@@ -103,7 +102,7 @@
     const art = poster ? `<img loading="${eager ? 'eager' : 'lazy'}" decoding="async" src="${esc(poster)}" alt="">` : fallbackArt(it);
     const name = e.label ? `${it.title}, ${e.label}` : it.title;
     return `<div class="card poster" data-key="${esc(it.key)}"><button class="poster-face" data-key="${esc(it.key)}"${e.season != null ? ` data-season="${e.season}"` : ''} aria-label="${esc(name)}">${art}<div class="flags">${flags.join('')}</div>`
-      + `${e.label ? `<span class="season-tag"><span>${esc(e.label)}</span></span>` : ''}</button></div>`;
+      + `${e.label ? `<span class="season-tag">${esc(e.label)}</span>` : ''}</button></div>`;
   }
 
   // Icons as SVG instead of text glyphs (▶ ⓘ ↺ sit off-centre and change size from font to font).
@@ -360,7 +359,7 @@
     empty.hidden = true;
     if (state.query) {
       const hits = searchItems(items, state.query);
-      rowsEl.innerHTML = `<div class="row"><h2>${hits.length ? `Results for “${esc(state.query)}”` : `Nothing matches “${esc(state.query)}”`}</h2><div class="grid">${hits.map((h) => posterCard(h.item, { label: h.name })).join('')}</div></div>`;
+      rowsEl.innerHTML = `<div class="row"><h2>${hits.length ? `Results for “${esc(state.query)}”` : `Nothing matches “${esc(state.query)}”`}</h2><div class="grid">${hits.map((it) => posterCard(it)).join('')}</div></div>`;
     } else {
       const rows = state.view === 'list' ? [] : rowsForView();
       const saved = (viewer().titles || []).filter(k => state.byKey.has(k));

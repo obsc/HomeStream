@@ -28,26 +28,19 @@
   }
 
   const sortKey = (it) => String(it.title).replace(/^(the|a|an)\s+/i, '');
-  /** The items a search finds, best first: names, then genres (2), then years (1). [{ item, name }], where `name` is
-   *  the other name it was found by, or null when the title shown matches. */
+  /** The items a search finds, best first: names, then genres (2), then years (1). */
   function searchItems(items, query) {
     const q = plain(query);
     if (!q) return [];
     const fq = fold(q);
     const hits = [];
     for (const item of items) {
-      let score = nameScore(item.title, q, fq);
-      const shown = score > 0;
-      let name = null;
-      for (const n of item.names || []) {
-        const s = nameScore(n, q, fq);
-        if (s > score) { score = s; name = n; }
-      }
+      let score = Math.max(...[item.title].concat(item.names || []).map((n) => nameScore(n, q, fq)));
       if (!score && (item.genres || []).some((g) => plain(g).indexOf(q) >= 0)) score = 2;
       if (!score && String(item.year || '').indexOf(q) >= 0) score = 1;
-      if (score) hits.push({ item, name: shown ? null : name, score });
+      if (score) hits.push({ item, score });
     }
-    return hits.sort((a, b) => b.score - a.score || sortKey(a.item).localeCompare(sortKey(b.item)));
+    return hits.sort((a, b) => b.score - a.score || sortKey(a.item).localeCompare(sortKey(b.item))).map((h) => h.item);
   }
 
   const api = { searchItems };

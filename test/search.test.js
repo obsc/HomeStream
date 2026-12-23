@@ -14,8 +14,7 @@ const items = [
   { title: 'Spider-Man', year: 2002, genres: ['Science Fiction'] },
   { title: 'Pokémon', year: 1997, genres: ['Adventure'], names: ['ポケットモンスター'] },
 ];
-const found = (q) => searchItems(items, q).map((h) => h.item.title);
-const first = (q) => searchItems(items, q)[0];
+const found = (q) => searchItems(items, q).map((it) => it.title);
 
 test('search finds romaji however it is spelled', () => {
   for (const q of ['Shibou Yuugi', 'shibo yugi', 'shibō yūgi', 'meshi o kuu', 'MESHI WO KUU', 'shibouyuugi']) {
@@ -44,14 +43,7 @@ test('search still finds titles, genres and years, best match first', () => {
   assert.deepEqual(found('1999'), ['One Piece']);
   assert.deepEqual(found('  !? '), []);
   const list = [{ title: 'Action Kid Diary' }, { title: 'Zoo', genres: ['Diary'] }, { title: 'Mydiary' }, { title: 'The Diary' }, { title: 'Diary' }];
-  assert.deepEqual(searchItems(list, 'diary').map((h) => h.item.title), ['Diary', 'Action Kid Diary', 'The Diary', 'Mydiary', 'Zoo']);
-});
-
-test('search tells which other name matched, only when the title shown does not', () => {
-  assert.equal(first('kusuriya').name, 'Kusuriya no Hitorigoto');
-  assert.equal(first('薬屋').name, '薬屋のひとりごと');
-  assert.equal(first('apothecary').name, null);
-  assert.equal(first('mystery').name, null);
+  assert.deepEqual(searchItems(list, 'diary').map((it) => it.title), ['Diary', 'Action Kid Diary', 'The Diary', 'Mydiary', 'Zoo']);
 });
 
 test('TMDB names: the original and the ones for Japan, for shows and movies', () => {
