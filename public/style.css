@@ -23,7 +23,7 @@ body {
   font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   font-size: 15px; line-height: 1.45; -webkit-font-smoothing: antialiased; overflow-x: clip;
 }
-body.locked { overflow: hidden; }
+html.locked { overflow: hidden; }
 .clips-button {
   position: fixed; right: 20px; bottom: calc(20px + var(--safe-bottom)); z-index: 12;
   display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%;
