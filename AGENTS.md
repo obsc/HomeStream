@@ -24,7 +24,7 @@ HomeStream is a **zero-npm-dependency Node.js** personal media server (`server.j
 | `lib/remote.js` | Outside-the-home HTTPS (HTTP/2 + HTTP/1.1) server on port `8443`, Let's Encrypt ACME (`lib/acme.js`), DuckDNS, UPnP (`lib/upnp.js`), user accounts |
 | `lib/tv.js` | Samsung Tizen AVPlay streaming adapter (MPEG-TS live remux/transcode + TV CORS) |
 | `public/tokens.css` | Shared palette, navigation, and interaction styles. The party room loads the same file through `/party/tokens.css`. |
-| `public/` | Web/mobile SPA (`index.html`, `app.js`, `style.css`, `subs-core.js`, `emotes.js`) + Watch Party room (`public/party/`) + Samsung TV UI (`public/tv/`) |
+| `public/` | Web/mobile SPA (`index.html`, `app.js`, `style.css`, `subs-core.js`, `search-core.js`, `emotes.js`) + Watch Party room (`public/party/`) + Samsung TV UI (`public/tv/`) |
 | `tools/` | Optional utilities: `fetch-7tv.js`, `convert-universal.js`, `crop-detect.js`, `tray/`, `tv/` |
 
 ---
@@ -224,6 +224,11 @@ Check [Control Center](http://localhost:8420/control) on the host for playback, 
 
 ### Damaged State Files
 - `library.json`, `progress.json`, `profiles.json`, `clips.json`, and the accounts, sessions, settings, and progress under `data/remote/` keep a last good copy as `<name>.bak` (`lib/state.js`). A file damaged by a power cut is set aside as `<name>.bad-<time>` and read from that copy; look for `[state]` lines in the log. To reset one on purpose, stop the server and delete the file; its `.bak` is not restored. Save any new state file through `lib/state.js`.
+
+### Search by Japanese or Romaji Name
+- Web search (`public/search-core.js`) matches the displayed title and `aka` in `/api/library`: file and folder titles, TMDB's original name, and TMDB's alternative titles for Japan.
+- Titles matched before this was added get their TMDB names in the background after the next restart (one request each). Failed requests are retried after a later scan.
+- The Samsung TV search (`tools/tv/src/tv.js`) matches the same `aka` names, but not romaji spelling variants. `search-core.js` avoids post-Chrome-56 features so the TV build can `require` it.
 
 ### Enabling Outside-the-Home Sharing (HTTPS + HTTP/2)
 1. Open HomeStream from a LAN browser and click **Sharing** (top-right antenna icon).

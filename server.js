@@ -531,12 +531,12 @@ function compactLibraryItem(pub) {
   return o;
 }
 
-/** The release's own names where they differ from the title shown ("Shingeki no Kyojin" for Attack on Titan): search finds them too. */
+/** Other names search finds a title by, where they differ from the title shown: the release's own ("Shingeki no Kyojin" for
+ *  Attack on Titan) and TMDB's original and romaji ones. */
 function otherNames(it, title, files) {
   const key = (s) => tmdb.norm(s).replace(/ /g, '');
   const seen = new Set([key(title), '']);
-  const aka = [it.title, ...files.flatMap((f) => [f.parsed.title, ...(f.parsed.alts || [])])]
-    .filter((n) => n && !seen.has(key(n)) && seen.add(key(n))).slice(0, 5);
+  const aka = [it.title, ...lib.searchNames(it, files)].filter((n) => n && !seen.has(key(n)) && seen.add(key(n))).slice(0, 12);
   return aka.length ? { aka } : null;
 }
 
@@ -1651,6 +1651,7 @@ async function handle(req, res, ctx = HOME) { // eslint-disable-line complexity
       ['/emotes.css', path.join(PUBLIC, 'emotes.css')],
       ['/subs-core.js', path.join(PUBLIC, 'subs-core.js')],
       ['/emotes.js', path.join(PUBLIC, 'emotes.js')],
+      ['/search-core.js', path.join(PUBLIC, 'search-core.js')],
       ['/app.js', path.join(PUBLIC, 'app.js')],
     ], [['window.__hlsV', path.join(PUBLIC, 'vendor', 'hls.min.js')]]);
     return send(res, 200, s.buf, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache', ETag: s.etag });
@@ -1906,7 +1907,7 @@ async function main() {
   warmImages(2e3);
   triggerWebp(5e3);
   // Pre-warm Brotli static bundles asynchronously so the very first outside visitor never pays compression latency
-  for (const rel of ['app.js', 'style.css', 'subs-core.js', 'subs.css', 'emotes.js', 'emotes.css', 'vendor/hls.min.js', 'party/room.js', 'party/room.css']) {
+  for (const rel of ['app.js', 'style.css', 'subs-core.js', 'subs.css', 'search-core.js', 'emotes.js', 'emotes.css', 'vendor/hls.min.js', 'party/room.js', 'party/room.css']) {
     const f = path.join(PUBLIC, rel);
     fs.promises.stat(f).then((st) => zippedFile(f, st, 'br')).catch(() => {});
   }

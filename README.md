@@ -58,7 +58,7 @@ Open **Manage profiles** in a browser to pick from 30 preset animal portraits, a
 
 Open **Browse** for **Movies**, **TV Shows**, and **Anime** (with matching tabs on Samsung TV). Use the bars under the featured hero to switch titles, hover or focus a poster to play, open details, or toggle **+ My List**, and hover or drag the player seek bar to preview nearby frames before seeking. On a TV, press Left or Right while playing to see the frame at each step; playback jumps there shortly after the last press.
 
-Search ignores accents and punctuation (`spiderman`, `wall e`), accepts words in any order together with a year or genre (`batman 2022`), and also finds a release by its own name (`Shingeki no Kyojin` for *Attack on Titan*).
+Search ignores accents and punctuation (`spiderman`, `wall e`), accepts words in any order together with a year or genre (`batman 2022`), and also finds a title by its release's own name or its original and romaji names from TMDB (`Shingeki no Kyojin` or `進撃の巨人` for *Attack on Titan*). In the browser, romaji spelling variants such as `toukyou`/`tokyo` and `wo`/`o` count as the same.
 
 On a title's page, the check beside an episode marks it watched or not watched; **Mark all as watched** does a whole season, and movies have their own **Mark as watched**. On the TV, press Down from an episode for the same choices. If a title was recognized wrongly, click **Wrong title?** on your home network and pick the right one from the TMDB results.
 

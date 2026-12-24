@@ -6,6 +6,7 @@
   const hash = (s) => [...String(s)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
   document.documentElement.classList.add('js');
   const { scriptOfLang, scriptOfCues, langOrder, subLangs } = window.HSSubs; // public/subs-core.js (shared with the Watch Party room)
+  const { searchItems } = window.HSSearch; // public/search-core.js
   const state = { lib: null, byKey: new Map(), view: 'home', query: '', heroIdx: 0, known: null, detailsKey: null };
 
   async function apiRes(r) {
@@ -338,31 +339,6 @@
     controlButton.innerHTML = '<svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="#89e0c4" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M2 12h5l3-8 4 16 3-8h5"/></svg>';
     $('#app').append(controlButton, clipsButton);
   }
-  // Search ignores capitals, accents and punctuation ("spiderman", "pokemon", "wall e"), takes the words in any order and
-  // together with a genre or year ("batman 2008"), and knows a release's own name ("Shingeki no Kyojin" for Attack on
-  // Titan). Best matches first: the title starts with it, a word of the title does, it is somewhere in the title, the rest.
-  const plainText = (s) => String(s == null ? '' : s).toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f'’]/g, '').replace(/&/g, ' and ')
-    .replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
-  function searchItems(items, query) {
-    const raw = query.toLowerCase();
-    const q = plainText(query);
-    if (!q) return items.filter((i) => i.title.toLowerCase().includes(raw));
-    const words = q.split(' ');
-    const joined = q.replace(/ /g, '');
-    const has = (name, word) => name.includes(word) || (word.length > 2 && name.replace(/ /g, '').includes(word));
-    const score = (i) => {
-      const title = plainText(i.title);
-      if (title.startsWith(q)) return 5;
-      if (` ${title}`.includes(` ${q}`)) return 4;
-      if (title.includes(q) || title.replace(/ /g, '').includes(joined)) return 3;
-      const names = [title, ...(i.aka || []).map(plainText)];
-      if (names.some((n) => words.every((w) => has(n, w)) || n.replace(/ /g, '').includes(joined))) return 2;
-      const rest = [...i.genres.map(plainText), String(i.year || '')];
-      return words.every((w) => names.some((n) => has(n, w)) || rest.some((r) => r.includes(w))) || rest.some((r) => r.includes(q)) ? 1 : 0;
-    };
-    return items.map((item) => ({ item, n: score(item) })).filter((x) => x.n).sort((a, b) => b.n - a.n).map((x) => x.item);
-  }
-
   function render() {
     if (!state.lib) return;
     updateClipsButton();
