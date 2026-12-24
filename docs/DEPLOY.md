@@ -58,7 +58,7 @@ Edit `config.json` for the target host (never commit `config.json`):
 |---|---|---|
 | `mediaDirs` | Array of paths (default `["./Media"]`) | One or more folders HomeStream watches recursively for video files |
 | `port` | `8420` | Local HTTP port for LAN browsers, phones, and Samsung TVs |
-| `tmdbApiKey` | Free key from `themoviedb.org/settings/api` | Required for posters, backdrops, episode stills, ratings, and descriptions (optional — HomeStream still plays files without it) |
+| `tmdbApiKey` | Free key from `themoviedb.org/settings/api` | Required for posters, backdrops, episode stills, ratings, and descriptions (optional — HomeStream still plays files without it). When moving a media folder, move its hidden `.homestream` folder too; otherwise HomeStream downloads missing artwork again after a scan |
 | `language` | `"en-US"` | Metadata language |
 | `subtitleLanguages` | `"all"` or `["en", "es"]` | Subtitle languages shown in the player menu (`"all"` shows every language) |
 | `fetchSubtitles` | `false` | Opt-in background online subtitle lookup (local sidecar/embedded subtitles always work) |
