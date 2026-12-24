@@ -62,7 +62,20 @@ Search ignores accents and punctuation (`spiderman`, `wall e`), accepts words in
 
 On a title's page, the check beside an episode marks it watched or not watched; **Mark all as watched** does a whole season, and movies have their own **Mark as watched**. On the TV, press Down from an episode for the same choices. If a title was recognized wrongly, click **Wrong title?** on your home network and pick the right one from the TMDB results.
 
-Keyboard shortcuts in the player: `Space` or `K` play and pause, `←`/`→` or `J`/`L` skip 10 seconds, `M` mutes, `F` toggles full screen, `S` skips an intro, and `Esc` goes back.
+Keyboard shortcuts in the player:
+
+| Key | Action |
+|---|---|
+| `Space` or `K` | Play or pause |
+| `←`/`→` or `J`/`L` | Skip back or forward 10 seconds |
+| `,`/`.` | Step one frame back or forward while paused |
+| `<`/`>` | Slow down or speed up playback |
+| `↑`/`↓` | Raise or lower the volume by 5% |
+| `M` | Mute or unmute |
+| `C` | Turn subtitles off or back on |
+| `F` | Toggle full screen |
+| `S` | Skip an intro |
+| `Esc` | Go back |
 
 ## Subtitles
 

@@ -997,6 +997,7 @@
     clearInterval(PIC.timer); hidePicChip();
     clearTimeout(idleTimer); $('#player').classList.remove('idle');
     if (P.hls) { P.hls.destroy(); P.hls = null; }
+    setSpeed(1);
     video.pause(); video.removeAttribute('src'); video.load();
     $$('track', video).forEach((t) => t.remove());
     (P.dualUrls || []).forEach((u) => URL.revokeObjectURL(u));
@@ -1282,12 +1283,13 @@
   const SUBS = { settleUntil: 0, logged: '', gen: 0 }; // gen: counts picks in the Subtitles menu
   const subTracks = () => Array.from(video.textTracks).filter((t) => t.kind === 'subtitles' || t.kind === 'captions' || t.kind === 'forced');
   function subInfo(t) { return HSSubs.subInfo(t, P.tracks && P.tracks.get(t), P.scripts && P.scripts.get(t)); }
+  const subsList = () => subTracks().map((t) => ({ t, ...subInfo(t) }));
   const subsKey = () => (P.item && P.item.key) || P.fileId || '';
   const subsChoices = () => HSSubs.readChoices(store);
   function pickSubs() {
     const lang = viewer().subtitles;
     const fallback = lang === 'off' ? 'off' : lang ? { base: lang } : null;
-    return HSSubs.pickSubs(subTracks().map((t) => ({ t, ...subInfo(t) })), subsChoices()[subsKey()]?.pick || fallback);
+    return HSSubs.pickSubs(subsList(), subsChoices()[subsKey()]?.pick || fallback);
   }
   function applyDefaultSubs() {
     if (!P.plan) return;
@@ -1336,7 +1338,7 @@
   }
   const showSubTrack = (track) => HSSubs.showTrack(subTracks, track, () => SUBS.gen);
   /** The plain track of one language: full subtitles before forced-only, plain before SDH. */
-  function singleTrack(base) { return HSSubs.singleOf(subTracks().map((t) => ({ t, ...subInfo(t) })), base); }
+  function singleTrack(base) { return HSSubs.singleOf(subsList(), base); }
   function renderSubsButton() {
     const b = $('#player-subs');
     const langs = planLangs();
@@ -1362,8 +1364,12 @@
     else if (on.includes(base)) on = on.filter((b) => b !== base);
     else if (on.length >= SUB_MAX) { toast(`Up to ${SUB_MAX} subtitles at once: untick one first`); return; }
     else on = [...on, base];
+    return setSubs(on);
+  }
+  /** Shows these languages (none, one or two), or one exact track. */
+  async function setSubs(on, track = on.length === 1 ? singleTrack(on[0]) : null) {
     SUBS.settleUntil = 0; const gen = ++SUBS.gen; // the viewer's own pick from here on
-    if (on.length < 2) showSubTrack(on.length ? singleTrack(on[0]) : null);
+    if (on.length < 2) showSubTrack(track);
     else {
       const langs = planLangs(); const x = langs.find((l) => l.base === on[0]); const y = langs.find((l) => l.base === on[1]);
       const plan = P.plan;
@@ -1373,6 +1379,17 @@
     }
     renderSubsButton();
     if (!$('#subs-menu').hidden) renderSubsMenu();
+  }
+  /** The C key: subtitles off, or back to what was on before. */
+  async function flipSubs() {
+    if (!planLangs().length) { if (P.plan) toast('No subtitles for this video'); return; }
+    if (subTracks().some((t) => t.mode === 'showing')) await setSubs([]);
+    else {
+      const lang = viewer().subtitles;
+      const { bases = [], track } = HSSubs.subsToRestore(subsList(), subsChoices()[subsKey()], lang && lang !== 'off' ? { base: lang } : null);
+      await setSubs(bases, track);
+    }
+    toast(`Subtitles: ${$('#player-subs span').textContent}`);
   }
   $('#player-subs').addEventListener('click', (e) => {
     e.stopPropagation();
@@ -1410,12 +1427,12 @@
   const inbandNow = () => AUD.inband && !P.airplay;
   const audioKey = () => (P.item && P.item.key) || P.fileId || '';
   const audioChoices = () => HSSubs.readChoices(store, 'hs.audioChoice');
-  function fileAudioOf(fileId) {
+  function fileOf(fileId) {
     const it = P.item;
     const files = it ? it.files || (it.seasons || []).flatMap((s) => s.episodes) : [];
-    const f = files.find((x) => x.id === fileId);
-    return f ? f.audio : null;
+    return files.find((x) => x.id === fileId) || null;
   }
+  function fileAudioOf(fileId) { const f = fileOf(fileId); return f ? f.audio : null; }
   // The track picked before for this show or movie, found again in this file by language (and name).
   function savedAudio(list) {
     const saved = audioChoices()[audioKey()]?.pick || (viewer().audio && { lang: viewer().audio });
@@ -1737,9 +1754,29 @@
     else if ($('#player-stage').requestFullscreen) $('#player-stage').requestFullscreen().catch(() => {});
     else if (video.webkitEnterFullscreen) video.webkitEnterFullscreen();
   }
+  // Playback speed. A new stream starts at the default speed, so that follows along until the player closes. Watch Party
+  // guests expect the host at 1x: hosting holds it there, also when a browser's own menu (Firefox, Safari) changes it.
+  const hosting = () => !!(WP.token && WP.info && WP.info.mine);
+  function setSpeed(rate) { video.defaultPlaybackRate = rate; video.playbackRate = rate; }
+  const speedLocked = () => toast('Speed stays at 1× while you host a Watch Party');
+  video.addEventListener('ratechange', () => {
+    if (hosting() && video.playbackRate !== 1) { setSpeed(1); speedLocked(); } else video.defaultPlaybackRate = video.playbackRate;
+  });
+  function stepSpeed(dir) {
+    if (hosting()) { speedLocked(); return; }
+    setSpeed(Math.max(0.25, Math.min(2, Math.round(video.playbackRate * 4 + dir) / 4)));
+    toast(`Speed ${video.playbackRate}×`);
+  }
+  /** One picture forward (1) or back (-1) while paused. A held key waits for each picture to show. */
+  function stepFrame(dir) {
+    if (!P.plan || !video.paused || video.seeking) return;
+    const f = fileOf(P.fileId);
+    const to = HSSubs.frameTime(video.currentTime, dir, f && f.video && f.video.fps, video.duration);
+    if (to !== video.currentTime) video.currentTime = to;
+  }
   // A focused <video controls> also acts on these keys itself; stop that so only the shortcuts below run.
   video.addEventListener('keydown', (e) => {
-    if (![' ', 'ArrowLeft', 'ArrowRight'].includes(e.key)) return;
+    if (![' ', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) return;
     if (e.ctrlKey || e.metaKey || e.altKey) e.stopImmediatePropagation(); // not cancelled: the browser still needs Alt+Left
     else e.preventDefault();
   }, true);
@@ -1772,12 +1809,18 @@
     if (e.ctrlKey || e.metaKey || e.altKey) return; // the browser's own shortcuts (Ctrl+F, Alt+Left)
     const key = e.key.toLowerCase();
     if (key === ' ' && e.target.matches('button, a')) return; // reached with Tab: Space presses it
-    if ([' ', 'arrowleft', 'arrowright'].includes(key)) e.preventDefault(); // the seek bar would move by a second itself
+    const volume = { arrowup: 1, arrowdown: -1 }[key];
+    if (volume && e.target.closest('[role="log"]')) return; // these scroll the chat
+    if (volume || [' ', 'arrowleft', 'arrowright'].includes(key)) e.preventDefault(); // the seek bar would move by a second itself
     if (key === 'arrowright' || key === 'l') { seekTo(currentPosition() + 10); wake(); }
     if (key === 'arrowleft' || key === 'j') { seekTo(Math.max(0, currentPosition() - 10)); wake(); }
-    if (e.repeat) return; // held down: only seeking repeats
+    if (volume) { toast(HSSubs.stepVolume(video, volume)); wake(); }
+    if (key === ',' || key === '.') { stepFrame(key === '.' ? 1 : -1); wake(); }
+    if (e.repeat) return; // held down: only seeking, volume and single pictures repeat
     if (key === ' ' || key === 'k') video.paused ? video.play() : video.pause();
     if (key === 'm') { video.muted = !video.muted; toast(video.muted ? 'Muted' : 'Sound on'); wake(); }
+    if (key === 'c') { flipSubs(); wake(); }
+    if (key === '<' || key === '>') { stepSpeed(key === '>' ? 1 : -1); wake(); }
     if (key === 'f') toggleFullscreen();
     if (key === 's' && P.skipActive && P.skipActive.kind !== 'next') doSkip(P.skipActive);
   });
@@ -2210,6 +2253,8 @@
     const was = WP.info;
     if (!info || !info.mine) { if (WP.token) { WP.token = ''; store.set('hs.party.host', ''); } }
     WP.info = info;
+    if (hosting()) { setSpeed(1); video.setAttribute('controlslist', 'noplaybackrate'); } // hides the speed in Chrome's and Edge's menu
+    else video.removeAttribute('controlslist');
     const sig = JSON.stringify([info && info.id, info && info.title, info && info.sub, info && info.mine, info && info.hasContent]);
     if (sig !== WP.lastSig) {
       WP.lastSig = sig;

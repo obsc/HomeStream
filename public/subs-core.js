@@ -157,6 +157,18 @@
     if (x) return { track: x.t, why: 'English' };
     return { why: 'no default track' };
   }
+  /** What the C key turns back on: the languages last on for this title (choice: its saved entry), else `fallback`, else
+   *  English, else the first track. { bases } for two languages at once, { track } for one. */
+  function subsToRestore(list, choice, fallback) {
+    let want = (choice && choice.last) || fallback;
+    const pair = want && want.base ? want.base.split('+') : [];
+    if (pair.length === 2) {
+      const here = pair.filter((b) => list.some((x) => x.base === b));
+      if (here.length === 2) return { bases: here };
+      want = here.length ? { base: here[0] } : null;
+    }
+    return { track: pickSubs(list, want).track || (list[0] && list[0].t) || null };
+  }
   /** The plain track of one language: full subtitles before forced-only, plain before SDH. list: [{t, ...subInfo}]. */
   function singleOf(list, base) {
     const l = list.filter((x) => x.base === base);
@@ -407,7 +419,9 @@
   function saveChoice(store, key, pick, storageKey = 'hs.subsChoice') {
     const all = readChoices(store, storageKey);
     if (JSON.stringify((all[key] || {}).pick) === JSON.stringify(pick)) return false;
+    const { pick: before, last } = all[key] || {};
     all[key] = { pick, at: Date.now() };
+    if (pick === 'off') all[key].last = before === 'off' ? last : before; // what the C key turns back on
     const keys = Object.keys(all);
     if (keys.length > 300) keys.sort((a, b) => all[a].at - all[b].at).slice(0, keys.length - 300).forEach((k) => delete all[k]);
     store.set(storageKey, JSON.stringify(all));
@@ -424,5 +438,23 @@
     setTimeout(() => { if (getGen() === gen && getTracks().filter((t) => t.mode === 'showing').length > 1) apply(); }, 300);
   }
 
-  window.HSSubs = { LANG_BASE, scriptOfLang, scriptOfCues, trackLangOf, langOrder, subLangs, vttCues, mergeVtt, subInfo, pickSubs, singleOf, dualUrl, liftCues, fitVideo, placeCues, layoutVideo, observeLayout, applySubsScript, SCRIPT_CLASSES, APPLE_MEDIA, detectCaps, capsQuery, readChoices, saveChoice, showTrack };
+  /** One press of the up (1) or down (-1) arrow: 5% of volume. Up also turns the sound back on. Returns what to tell the viewer. */
+  function stepVolume(video, dir) {
+    video.volume = Math.max(0, Math.min(1, Math.round(video.volume * 20 + dir) / 20));
+    if (dir > 0) video.muted = false;
+    return `Volume ${Math.round(video.volume * 100)}%${video.muted ? ' (muted)' : ''}`;
+  }
+  /** Where to seek for the picture after (1) or before (-1) the one at `now`: its middle, as its edge could show either
+   *  neighbour. Stops before the last picture: Chrome ends the video there, which brings up the next episode. */
+  // shortcut: one average rate for the whole file, use requestVideoFrameCallback if variable-rate files step unevenly.
+  function frameTime(now, dir, fps, duration) {
+    let rate = fps || 24;
+    const ntsc = Math.round(rate) / 1.001; // the server rounds 23.976 to 23.98, a whole picture off within a few minutes
+    if (Math.abs(rate - ntsc) < 0.006) rate = ntsc;
+    const next = Math.floor(now * rate + 1e-3) + dir;
+    const last = Math.ceil(duration * rate - 1e-3) - 2; // NaN while the length is unknown: no limit
+    if (dir > 0 && next > last) return now;
+    return (Math.max(0, next > last ? last : next) + 0.5) / rate;
+  }
+  window.HSSubs = { LANG_BASE, scriptOfLang, scriptOfCues, trackLangOf, langOrder, subLangs, vttCues, mergeVtt, subInfo, pickSubs, subsToRestore, singleOf, dualUrl, liftCues, fitVideo, placeCues, layoutVideo, observeLayout, applySubsScript, SCRIPT_CLASSES, APPLE_MEDIA, detectCaps, capsQuery, readChoices, saveChoice, showTrack, stepVolume, frameTime };
 })();
