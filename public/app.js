@@ -1673,10 +1673,12 @@
   // auto-hide the top bar while playing (docked Watch Party chat lives outside #player-stage so typing in chat won't wake it)
   let idleTimer = null;
   const scrub = $('#scrub'), slider = $('input', scrub), tip = $('#scrub-tip');
-  let dragging = false, requested = '', previewTimer, releaseTimer;
+  let dragging = false, requested = '', previewSeq = 0, shownSeq = 0, previewTimer = null, releaseTimer;
   function hidePreview() {
     clearTimeout(previewTimer);
     clearTimeout(releaseTimer);
+    previewTimer = null;
+    shownSeq = previewSeq; // pictures still on their way are not wanted any more
     requested = '';
     dragging = false;
     tip.hidden = true;
@@ -1695,18 +1697,22 @@
     const url = '/api/preview/' + encodeURIComponent(P.fileId) + '?at=' + (t - t % 5);
     if (requested === url) return;
     requested = url;
-    clearTimeout(previewTimer);
-    const frame = $('img', tip);
-    frame.hidden = true;
+    $('img', tip).classList.add('stale'); // the last picture stays, dimmed, until the one for this spot arrives
+    if (previewTimer) return; // the timer already running asks for the newest spot
     previewTimer = setTimeout(() => {
+      previewTimer = null;
+      const want = requested, seq = ++previewSeq;
       const img = new Image();
+      img.alt = '';
       img.onload = () => {
-        if (url !== requested) return;
-        img.alt = '';
-        frame.replaceWith(img);
+        if (seq <= shownSeq) return;
+        shownSeq = seq;
+        if (want !== requested) img.className = 'stale';
+        $('img', tip).replaceWith(img);
       };
-      img.src = url;
-    }, 85);
+      img.onerror = () => { if (want === requested) requested = ''; }; // the next move asks again
+      img.src = want;
+    }, 100);
   }
   slider.onpointerdown = () => { clearTimeout(releaseTimer); dragging = true; previewAt(+slider.value); };
   slider.onpointermove = e => {

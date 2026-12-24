@@ -14,7 +14,7 @@ HomeStream is a **zero-npm-dependency Node.js** personal media server (`server.j
 | `lib/config.js` | Loads `config.json` with safe defaults and discovers `ffmpeg`/`ffprobe` |
 | `lib/library.js` | Folder watcher (`Media/`), filename parser (`lib/parse.js`), TMDB/TVMaze metadata fetcher, disk + RAM artwork/still caching |
 | `lib/jobs.js` | On-demand remux/transcode VOD engine, background iPhone-compatible MP4 prep, subtitle extraction, disk cache eviction |
-| `lib/previews.js` | On-demand JPEG previews, one FFmpeg worker and up to 128 cached frames in memory |
+| `lib/previews.js` | On-demand JPEG previews (keyframes only), two FFmpeg workers, newest request first, and up to 128 cached frames in memory |
 | `lib/ffmpeg.js` | Codec/container compatibility matrix, hardware encoder auto-detection (`nvenc`, `qsv`, `amf`, `videotoolbox`, optional `libx264`) |
 | `lib/profiles.js` | Watch history, preset portraits, track defaults, and My List by profile, scoped to the household or a remote account |
 | `lib/clips.js` and `lib/clips-ui/` | Host studio, automatic MP4 conversion, highlight export, and expiring clip links |

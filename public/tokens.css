@@ -42,6 +42,7 @@ h1, h2, h3 { font-family: var(--display-face); min-width: 0; text-wrap: balance;
 #scrub input { display: block; width: 100%; height: 26px; margin: 0; accent-color: var(--accent); cursor: pointer; touch-action: none }
 #scrub-tip { position: absolute; bottom: 100%; transform: translateX(-50%); background: var(--ink); padding: 4px; border-radius: 10px; text-align: center; pointer-events: none; font-variant-numeric: tabular-nums }
 #scrub-tip img { width: min(190px,56vw); max-height: 24vh; object-fit: contain; border-radius: 6px }
+#scrub-tip img.stale { opacity: .45 }
 #scrub-tip output { display: block; padding: 4px 8px }
 .player.idle #scrub:not(:focus-within):not(:hover) { opacity: 0; pointer-events: none }
 #video:not(:fullscreen)::-webkit-media-controls-timeline { display: none }

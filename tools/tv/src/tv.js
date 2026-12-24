@@ -887,6 +887,7 @@ function startPlayback(item, file, startSec, opts) {
   opts = opts || {};
   closePanel(); hideUpNext(); hideSkipBtn(); clearTvReactions();
   P.skipDismissed = {}; P.skipActive = null;
+  clearTimeout(seekState.timer); seekState.target = null; seekState.presses = 0; // a jump still waiting belonged to the last video
   if (!P.open) {
     state.stack.push({ screen: state.screen, focus: focused, tab: state.tab, item: state.item });
     P.open = true;
@@ -1079,7 +1080,7 @@ function togglePause() {
   if (ENGINE.paused()) { ENGINE.play(); showOsd(false, 2500); } else { ENGINE.pause(); saveProgress(false); showOsd(true); }
   renderControls();
 }
-const seekState = { target: null, presses: 0, timer: null };
+const seekState = { target: null, presses: 0, timer: null, seq: 0, shown: 0 };
 function nudgeSeek(dir) {
   if (!P.ready) return;
   const base = seekState.target != null ? seekState.target : currentPos();
@@ -1087,24 +1088,38 @@ function nudgeSeek(dir) {
   const step = seekState.presses > 12 ? 120 : seekState.presses > 6 ? 60 : seekState.presses > 3 ? 30 : 10;
   seekState.target = clamp(base + dir * step, 0, Math.max(0, P.duration - 3));
   showOsd(true);
+  setFocus($('#osd .bar-focus')); // so the next Left/Right keeps seeking instead of moving between the buttons
   updateBar();
-  clearTimeout(seekState.timer);
+  // The jump comes 0.9 s after the last press, or a little later when the picture of that spot is still being made.
+  const pressed = Date.now();
+  const commitIn = (ms) => { clearTimeout(seekState.timer); seekState.timer = setTimeout(commitSeek, Math.max(0, ms)); };
   const preview = $('#seek-preview');
-  if (preview && !PT.following && P.duration > 0) {
-    preview.style.left = clamp(100 * seekState.target / P.duration, 10, 90) + '%';
-    const bucket = Math.floor(seekState.target / 5) * 5;
-    const url = SERVER + '/api/preview/' + encodeURIComponent(P.file.id) + '?at=' + bucket;
-    if (preview._src === url) {
-      if (preview.complete && preview.naturalWidth > 0) preview.style.display = 'block';
-    } else {
-      preview._src = url;
-      preview.style.display = 'none';
-      preview.onload = () => { if (seekState.target != null && preview._src === url) preview.style.display = 'block'; };
-      preview.onerror = () => { if (preview._src === url) preview._src = ''; };
-      preview.src = url;
-    }
-  }
-  seekState.timer = setTimeout(commitSeek, 900);
+  if (!preview || PT.following || !(P.duration > 0)) { commitIn(900); return; }
+  preview.style.left = clamp(100 * seekState.target / P.duration, 10, 90) + '%';
+  const previewUrl = (t) => SERVER + '/api/preview/' + encodeURIComponent(P.file.id) + '?at=' + Math.floor(t / 5) * 5;
+  const target = seekState.target;
+  const seq = ++seekState.seq;
+  const img = new Image();
+  preview.style.opacity = '.45'; // the last picture stays, dimmed, until the one for this spot arrives
+  img.onload = () => {
+    if (seekState.target == null || seq <= seekState.shown) return;
+    seekState.shown = seq;
+    const old = $('#seek-preview');
+    if (!old) return;
+    img.id = 'seek-preview';
+    img.alt = '';
+    img.style.left = old.style.left;
+    img.style.opacity = seq === seekState.seq ? '1' : '.45';
+    img.style.display = 'block';
+    old.parentNode.replaceChild(img, old);
+    if (seq !== seekState.seq) return; // pressed again since: a newer picture is coming
+    commitIn(900);
+    const ahead = clamp(target + dir * step, 0, Math.max(0, P.duration - 3));
+    if (ahead !== target) new Image().src = previewUrl(ahead); // have the next step ready on the PC
+  };
+  img.onerror = () => { if (seekState.target != null && seq === seekState.seq) commitIn(pressed + 900 - Date.now()); };
+  commitIn(2000);
+  img.src = previewUrl(target);
 }
 function seekBy(sec) { nudgeSeekTo(clamp(currentPos() + sec, 0, Math.max(0, P.duration - 3))); }
 function nudgeSeekTo(t) { seekState.target = t; seekState.presses = 0; commitSeek(); }
@@ -1112,6 +1127,7 @@ function commitSeek() {
   clearTimeout(seekState.timer);
   const preview = $('#seek-preview');
   if (preview) preview.style.display = 'none';
+  seekState.shown = seekState.seq; // pictures still on their way are not wanted any more
   const t = seekState.target; seekState.target = null; seekState.presses = 0;
   if (t == null || !P.ready) return;
   if (P.plan.kind === 'file') {

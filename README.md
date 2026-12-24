@@ -56,7 +56,7 @@ Open **Manage profiles** in a browser to pick from 30 preset animal portraits, a
 
 ![All 30 animal portraits and profile settings](docs/media/portraits.png)
 
-Open **Browse** for **Movies**, **TV Shows**, and **Anime** (with matching tabs on Samsung TV). Use the bars under the featured hero to switch titles, hover or focus a poster to play, open details, or toggle **+ My List**, and hover or drag the player seek bar to preview nearby frames before seeking.
+Open **Browse** for **Movies**, **TV Shows**, and **Anime** (with matching tabs on Samsung TV). Use the bars under the featured hero to switch titles, hover or focus a poster to play, open details, or toggle **+ My List**, and hover or drag the player seek bar to preview nearby frames before seeking. On a TV, press Left or Right while playing to see the frame at each step; playback jumps there shortly after the last press.
 
 Search ignores accents and punctuation (`spiderman`, `wall e`), accepts words in any order together with a year or genre (`batman 2022`), and also finds a release by its own name (`Shingeki no Kyojin` for *Attack on Titan*).
 
