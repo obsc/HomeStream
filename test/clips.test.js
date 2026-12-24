@@ -47,8 +47,9 @@ test('host edits, library separation and single-video links', async t => {
   };
   const remote = new Remote(cfg, { handle: (req, res, ctx) => clips.shared(req, res, ctx.clip, helpers) });
   remote.settings.domain = 'example';
+  let sharing = true;
   const server = http.createServer((req, res) => {
-    if (req.url.startsWith('/clips')) return clips.host(req, res, req.url, remote.link(), helpers);
+    if (req.url.startsWith('/clips')) return clips.host(req, res, req.url, sharing ? remote.link() : null, helpers);
     req.headers.host = remote.fqdn();
     return remote.onRequest(req, res);
   });
@@ -100,7 +101,14 @@ test('host edits, library separation and single-video links', async t => {
   assert.equal((await post('convert')).status, 200);
   const third = await share();
   assert.equal((await get(third)).headers.get('content-type'), 'video/mp4');
+  sharing = false; // the page says a link comes back with sharing, and can be revoked meanwhile
+  const paused = (await list())[0];
+  assert.ok(paused.expires > Date.now() && !paused.url);
+  sharing = true;
+  assert.equal(new URL((await list())[0].url).pathname, third);
+  sharing = false;
   await post('revoke');
+  sharing = true;
   assert.equal((await get(third)).status, 404);
   const fourth = await share();
   fs.appendFileSync(file, 'replacement');
