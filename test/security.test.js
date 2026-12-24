@@ -51,3 +51,11 @@ test('Clips.scan returns empty list when clipsDir does not exist yet and Profile
     fs.rmSync(tmp, { recursive: true, force: true });
   }
 });
+
+test('Home page check accepts home-network names only', () => {
+  const ok = (host, headers = {}) => Remote.homePage({ headers: { host, ...headers } });
+  for (const h of ['192.168.1.5:8420', 'localhost:8420', 'my-pc:8420', 'my-pc.local:8420', 'my-pc.lan:8420']) assert.equal(ok(h), true, h);
+  for (const h of ['example.com:8420', 'my-pc.lan.example.com:8420', 'a.b.lan:8420', 'my-pcxlan.com']) assert.equal(ok(h), false, h);
+  assert.equal(ok('my-pc.lan:8420', { origin: 'http://my-pc.lan:8420', 'sec-fetch-site': 'same-origin' }), true);
+  assert.equal(ok('my-pc.lan:8420', { origin: 'http://example.com' }), false);
+});

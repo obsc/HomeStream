@@ -28,7 +28,7 @@ Copy [config.example.json](config.example.json) to `config.json` and point `medi
 }
 ```
 
-Start the server with `node server.js`, then open `http://localhost:8420` on the host or `http://<host-lan-ip>:8420` from another device (Safari on iPhone/iPad, Chrome on Android). Keep the host awake while anyone is watching.
+Start the server with `node server.js`, then open `http://localhost:8420` on the host or `http://<host-lan-ip>:8420` from another device (Safari on iPhone/iPad, Chrome on Android). Depending on your router and device, the PC's name may work too, as `http://<pc-name>.local:8420` or `http://<pc-name>.lan:8420`. Keep the host awake while anyone is watching.
 
 ### Organize your files
 
