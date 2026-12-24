@@ -508,9 +508,10 @@
     S.planGen++;
     if (S.planCtl) { S.planCtl.abort(); S.planCtl = null; }
     clearTimeout(S.watchdog); S.watchdog = null;
+    // Remove tracks before resetting the video, or Chrome can leave the current subtitle line stuck on screen.
+    for (const t of video.querySelectorAll('track')) t.remove();
     if (S.hls) { S.hls.destroy(); S.hls = null; }
     video.pause(); video.removeAttribute('src');
-    for (const t of video.querySelectorAll('track')) t.remove();
     try { video.load(); } catch (e) { /* */ }
     S.fileId = null; S.plan = null; S.ready = false; S.loading = false; S.audio = null; S.audioFile = null; resetSubs(); resetAudio();
     $('#cc-menu').hidden = true;
@@ -553,10 +554,11 @@
     const ctl = typeof AbortController !== 'undefined' ? new AbortController() : null;
     S.planCtl = ctl;
     const oncePlan = ctl ? { once: true, signal: ctl.signal } : { once: true };
+    // Remove tracks before resetting the video, or Chrome can leave the current subtitle line stuck on screen.
+    resetSubs();
     if (S.hls) { S.hls.destroy(); S.hls = null; }
     S.plan = plan; S.ready = false; S.gotMeta = false;
     S.offset = plan.kind === 'file' ? 0 : plan.offset || 0;
-    resetSubs();
     video.removeAttribute('src');
     if (audioPlanLoaded(plan)) return; // saved audio language requires a stream with that track
     addSubtitles(plan, oncePlan);

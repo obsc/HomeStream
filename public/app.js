@@ -832,9 +832,10 @@
     P.planCtl = ctl;
     const oncePlan = ctl ? { once: true, signal: ctl.signal } : { once: true };
     stopAss();
+    // Remove tracks before resetting the video, or Chrome can leave the current subtitle line stuck on screen.
+    $$('track', video).forEach((t) => t.remove());
     if (P.hls) { P.hls.destroy(); P.hls = null; }
     P.gotMeta = false;
-    $$('track', video).forEach((t) => t.remove());
     (P.dualUrls || []).forEach((u) => URL.revokeObjectURL(u));
     P.dualUrls = [];
     video.removeAttribute('src');
@@ -996,10 +997,11 @@
     clearInterval(P.saveTimer); clearTimeout(P.nextTimer); clearTimeout(P.watchdog);
     clearInterval(PIC.timer); hidePicChip();
     clearTimeout(idleTimer); $('#player').classList.remove('idle');
+    // Remove tracks before resetting the video, or Chrome can leave the current subtitle line stuck on screen.
+    $$('track', video).forEach((t) => t.remove());
     if (P.hls) { P.hls.destroy(); P.hls = null; }
     setSpeed(1);
     video.pause(); video.removeAttribute('src'); video.load();
-    $$('track', video).forEach((t) => t.remove());
     (P.dualUrls || []).forEach((u) => URL.revokeObjectURL(u));
     P.dualUrls = []; P.subTexts = null;
     if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
