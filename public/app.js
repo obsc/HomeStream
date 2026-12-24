@@ -633,7 +633,7 @@
     if (!wasOpen) { state.lastFocus = document.activeElement; enterHistory('details'); }
     $('#sheet').setAttribute('aria-label', label || 'Details');
     $('#modal').hidden = false;
-    document.body.classList.add('locked');
+    document.documentElement.classList.add('locked');
     $('#modal').scrollTop = 0;
     const close = $('#sheet .sheet-close');
     if (close && state.keyboard) close.focus({ preventScroll: true });
@@ -642,7 +642,7 @@
     if (!fromHistory) leaveHistory('details');
     clearInterval(SH.timer);
     if (WP.modalPicker) { WP.modalPicker.destroy(); WP.modalPicker = null; }
-    $('#modal').hidden = true; state.detailsKey = null; document.body.classList.remove('locked');
+    $('#modal').hidden = true; state.detailsKey = null; document.documentElement.classList.remove('locked');
     const back = state.lastFocus; state.lastFocus = null;
     if (back && back.isConnected && typeof back.focus === 'function') back.focus({ preventScroll: true });
   }
@@ -696,7 +696,7 @@
     $('#player').hidden = false;
     setBehindPlayer(true);
     enterHistory('player');
-    document.body.classList.add('locked');
+    document.documentElement.classList.add('locked');
     wake();
     showMsg('Starting…', true);
     await loadPlan(start);
@@ -1020,7 +1020,7 @@
     P.closing = false;
     if (P.fileId) return; // something else started playing meanwhile
     $('#player').hidden = true;
-    if ($('#modal').hidden) document.body.classList.remove('locked');
+    if ($('#modal').hidden) document.documentElement.classList.remove('locked');
     state.dirty = false;
     loadLibrary().catch(() => {}); // Continue Watching etc. behind the page
   }
