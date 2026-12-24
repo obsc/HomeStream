@@ -153,4 +153,4 @@ On low-power hosts — Raspberry Pi / small Linux ARM boards (≤ 4 cores), host
 | `allowSoftwareTranscode` | `false` | Set `true` to enable `libx264` CPU fallback when no GPU encoder is available. |
 | `rescanMinutes` | `10` | Interval between safety-net full library scans. |
 
-See [AGENTS.md](AGENTS.md) for deployment checklists, `systemd` service setup, and operator rules. The screenshots and GIFs above use fictional sample titles and staged UI captures.
+See [docs/DEPLOY.md](docs/DEPLOY.md) for deployment checklists, `systemd` service setup, and operating notes, and [AGENTS.md](AGENTS.md) for rules on changing the code. The screenshots and GIFs above use fictional sample titles and staged UI captures.
