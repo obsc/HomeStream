@@ -219,7 +219,7 @@ Check [Control Center](http://localhost:8420/control) on the host for playback, 
 
 ### Triggering a Library Rescan or Fixing a Title Match
 - HomeStream auto-detects added/deleted files. To force a rescan on LAN:
-  - Use `POST /api/rescan` from the home origin (`http://<lan-ip>:8420`), or restart the server.
+  - Use `POST /api/rescan` from the home origin (`http://<lan-ip>:8420`, or the PC's plain, `.local`, or `.lan` name), or restart the server.
 - To fix a mismatched title in the UI: open the title's Details page on LAN → click **Wrong title? / Fix the title** → pick the right entry from the TMDB results (or use the typed title). Later episodes of that show follow the fix.
 
 ### Damaged State Files
