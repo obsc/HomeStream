@@ -45,8 +45,16 @@
 <label>Description<textarea rows="3" id="description" maxlength="2000"></textarea></label>
 <div class="line"><button class="primary">Save changes</button><span>Only you see these details.</span></div>
 </form>
-<h2>Temporary link</h2><strong id="shareTarget"></strong>
+<h2>Temporary link</h2>
+<div role="status">
+<p id="shareOff" hidden>To create a link, turn on <button class="linkish" data-open-sharing>Sharing</button> in the top bar.</p>
+<p id="shareStarting" hidden>Sharing is starting…</p>
+</div>
+<div id="shareInfo" hidden>
+<strong id="shareTarget"></strong>
 <p>Anyone with the link can watch or save this video. A new link replaces the last one. Restarting Home Stream expires all links.</p>
+</div>
+<p id="paused" hidden></p>
 <div class="line"><select aria-label="Link lifetime"><option value="1">1 hour</option><option value="24" selected>24 hours</option><option value="168">7 days</option></select>
 <button id="share">Create link</button><button id="revoke">Revoke</button></div>
 <div id="live" hidden>

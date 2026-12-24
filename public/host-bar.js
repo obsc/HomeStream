@@ -39,16 +39,24 @@
   function closeModal() {
     sharing.stop();
     modal.hidden = true;
-    actions.firstChild.focus({ preventScroll: true });
+    const shown = opener.isConnected && opener.getClientRects().length; // it may be gone now that sharing has changed
+    (shown ? opener : actions.firstChild).focus({ preventScroll: true });
     refresh();
   }
+  // Any other [data-open-sharing] button on the page opens the same dialog.
+  let opener;
+  function openSharing(e) {
+    opener = e.currentTarget;
+    sharing.open();
+  }
+  document.querySelectorAll('[data-open-sharing]').forEach((button) => { button.onclick = openSharing; });
   modal.addEventListener('click', (e) => { if (e.target.closest('[data-close]')) closeModal(); });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !modal.hidden) closeModal(); });
 
   const sharing = createSharing({ api, post, toast, openModal, onChange: refresh });
   const draw = (on) => {
     const focused = actions.firstChild === document.activeElement;
-    const button = sharingButton(on, sharing.open);
+    const button = sharingButton(on, openSharing);
     if (actions.firstChild) actions.firstChild.replaceWith(button);
     else actions.append(button);
     if (focused) button.focus({ preventScroll: true });
@@ -57,15 +65,18 @@
   // The home page asks who's watching on every fresh visit.
   actions.append(profileButton(viewer, () => { location.href = '/'; }));
 
-  let phase, timer;
+  let on = false, phase, timer;
   async function refresh() {
     clearTimeout(timer);
     const view = await api('/api/admin/sharing').catch(() => null);
-    if (!view) return;
-    draw(view.on);
-    if (phase !== undefined && phase !== view.phase) window.dispatchEvent(new Event('hs-sharing'));
-    phase = view.phase;
-    if (phase === 'starting') timer = setTimeout(refresh, 3000);
+    if (view) {
+      if (view.on !== on) draw(on = view.on);
+      if (phase !== view.phase) window.dispatchEvent(new CustomEvent('hs-sharing', { detail: phase = view.phase }));
+    }
+    clearTimeout(timer);
+    // Not settled: starting, turning off, or due to try again after an error.
+    if (!view || on !== (phase === 'on')) timer = setTimeout(refresh, 3000);
   }
   refresh();
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); }); // changed in another tab
 })();
