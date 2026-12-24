@@ -1095,6 +1095,7 @@
     if (!S.entered || S.ended) return;
     if (e.key === 'Escape' && (!menu.hidden || !amenu.hidden || quickOpen())) { menu.hidden = true; amenu.hidden = true; if (quickPicker) quickPicker.close(); wakeControls(); return; }
     if (e.target && (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.isContentEditable)) return;
+    if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return; // the browser's own shortcuts (Ctrl+F), or a key held down
     if (e.key === 'm' || e.key === 'M') { video.muted = !video.muted; syncMute(); wakeControls(); }
     else if (e.key === 'f' || e.key === 'F') { toggleFs(); wakeControls(); }
   });

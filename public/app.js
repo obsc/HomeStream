@@ -300,7 +300,7 @@
         tab.onclick = () => {
           state.heroIdx = i;
           renderHero();
-          hero.querySelector('[aria-current=true]')?.focus({ preventScroll: true });
+          if (state.keyboard) hero.querySelector('[aria-current=true]')?.focus({ preventScroll: true });
         };
         strip.append(tab);
       }
@@ -523,7 +523,7 @@
     if (state.detailsKey !== it.key || !await openDetails(it.key, season)) return;
     $('#modal').scrollTop = top;
     const b = $(`#sheet ${focus}`);
-    if (b) b.focus({ preventScroll: true });
+    if (b && state.keyboard) b.focus({ preventScroll: true });
     toast(watched ? 'Marked as watched' : 'Marked as not watched');
   }
 
@@ -621,8 +621,11 @@
     search();
   }
 
-  // Was the last input a key press (keyboard, remote) rather than a tap or click? Focus is only moved for those.
-  document.addEventListener('keydown', () => { state.keyboard = true; }, true);
+  // Is the page being navigated by keyboard or remote rather than taps and clicks? Focus is only moved for those.
+  // Player shortcuts and typing don't count: they need no focused button (public/focus.js).
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Tab' || document.activeElement?.matches('a, button, summary, [role="button"]')) state.keyboard = true;
+  }, true);
   document.addEventListener('pointerdown', () => { state.keyboard = false; }, true);
   // Show the sheet, name it for screen readers and move keyboard focus into it; closing puts focus back where it was.
   function openModal(label) {
@@ -691,6 +694,7 @@
     $('#player-title').textContent = ctx.title;
     $('#player-sub').textContent = ctx.sub;
     $('#player').hidden = false;
+    setBehindPlayer(true);
     enterHistory('player');
     document.body.classList.add('locked');
     wake();
@@ -964,6 +968,11 @@
     if (live) post('/api/stop', { sid: live[1] }).catch(() => {});
   }
 
+  /** Keep Tab inside the player: the page behind it can't take focus while it is open. */
+  function setBehindPlayer(on) {
+    for (const el of $$('#topbar, #app, #modal')) el.inert = on;
+  }
+
   // Back from the player goes to the page of the show or movie that was playing (Kong, Dec 14 2026), also when it was
   // started from Continue Watching or the big Play button, which skip that page; it used to drop you on the home screen.
   // The player stays black until the page is ready, so the home screen doesn't flash in between, and the page shows
@@ -997,6 +1006,7 @@
     partyStopped(); hidePlayerChat();
     hidePreview(); scrub.hidden = true;
     P.fileId = null; P.plan = null;
+    setBehindPlayer(false);
     if (key) {
       await Promise.race([saved, new Promise((r) => setTimeout(r, 1500))]);
       if (!P.fileId) {
@@ -1700,7 +1710,10 @@
   slider.oninput = () => { clearTimeout(releaseTimer); dragging = true; previewAt(+slider.value); };
   slider.onchange = () => { const target = +slider.value; hidePreview(); seekTo(target); };
   slider.onpointerleave = () => { if (!dragging) hidePreview(); };
-  slider.onpointerup = () => { clearTimeout(releaseTimer); releaseTimer = setTimeout(hidePreview, 120); };
+  slider.onpointerup = () => {
+    clearTimeout(releaseTimer); releaseTimer = setTimeout(hidePreview, 120);
+    setTimeout(() => slider.blur()); // after the change event; a focused seek bar would never fade out
+  };
   slider.onpointercancel = slider.onblur = hidePreview;
   video.addEventListener('timeupdate', () => { if (!dragging) slider.value = currentPosition(); });
   function canIdle() {
@@ -1730,6 +1743,22 @@
     if (e.ctrlKey || e.metaKey || e.altKey) e.stopImmediatePropagation(); // not cancelled: the browser still needs Alt+Left
     else e.preventDefault();
   }, true);
+  // While one of the video's own buttons (mute, full screen) has focus, Chrome keeps every key from the page. So once a
+  // clicked one has done its job, drop its focus. Not at once: that would close the video's ⋮ menu.
+  let tabbing = false, videoTabbed = false, dropTimer;
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Tab') { tabbing = true; setTimeout(() => { tabbing = false; }); }
+  }, true);
+  video.addEventListener('focusin', () => {
+    videoTabbed = tabbing;
+    hideAudioMenu(); hideSubsMenu(); // clicks on the video's own buttons don't reach the page either
+  });
+  const dropVideoFocus = () => {
+    clearTimeout(dropTimer);
+    dropTimer = setTimeout(() => { if (!videoTabbed) video.blur(); }, 300);
+  };
+  ['volumechange', 'play', 'pause', 'seeked', 'ratechange', 'enterpictureinpicture', 'leavepictureinpicture'].forEach((ev) => video.addEventListener(ev, dropVideoFocus));
+  document.addEventListener('fullscreenchange', dropVideoFocus);
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && !$('#player').hidden && WP.quickPicker && WP.quickPicker.isOpen()) { WP.quickPicker.close(); wake(); return; }
     if (e.target && e.target.closest && e.target.closest('.em-picker')) return; // Escape closes emote picker without collapsing chat
@@ -1739,13 +1768,16 @@
     if (e.target && e.target.closest && e.target.closest('.wp-send, .wp-linkbox')) return; // typing in Watch Party chat
     if ($('#player').hidden) { if (e.key === 'Escape' && !$('#modal').hidden) closeDetails(); return; }
     if (e.key === 'Escape' && !document.fullscreenElement) { closePlayer(); return; }
-    if (e.target && (/^(INPUT|TEXTAREA|SELECT|BUTTON|A)$/.test(e.target.tagName) || e.target.isContentEditable)) return;
+    if (e.target && (e.target.matches('input:not([type="range"]), textarea, select') || e.target.isContentEditable)) return;
     if (e.ctrlKey || e.metaKey || e.altKey) return; // the browser's own shortcuts (Ctrl+F, Alt+Left)
     const key = e.key.toLowerCase();
-    if (key === ' ' || key === 'k') { e.preventDefault(); video.paused ? video.play() : video.pause(); }
-    if (key === 'arrowright' || key === 'l') seekTo(currentPosition() + 10);
-    if (key === 'arrowleft' || key === 'j') seekTo(Math.max(0, currentPosition() - 10));
-    if (key === 'm') video.muted = !video.muted;
+    if (key === ' ' && e.target.matches('button, a')) return; // reached with Tab: Space presses it
+    if ([' ', 'arrowleft', 'arrowright'].includes(key)) e.preventDefault(); // the seek bar would move by a second itself
+    if (key === 'arrowright' || key === 'l') { seekTo(currentPosition() + 10); wake(); }
+    if (key === 'arrowleft' || key === 'j') { seekTo(Math.max(0, currentPosition() - 10)); wake(); }
+    if (e.repeat) return; // held down: only seeking repeats
+    if (key === ' ' || key === 'k') video.paused ? video.play() : video.pause();
+    if (key === 'm') { video.muted = !video.muted; toast(video.muted ? 'Muted' : 'Sound on'); wake(); }
     if (key === 'f') toggleFullscreen();
     if (key === 's' && P.skipActive && P.skipActive.kind !== 'next') doSkip(P.skipActive);
   });
@@ -2111,7 +2143,7 @@
       });
       const summary = $('summary', browse);
       summary.classList.toggle('active', !!CATEGORY_NAMES[state.view]);
-      if (browse.contains(t)) summary.focus({ preventScroll: true });
+      if (browse.contains(t) && state.keyboard) summary.focus({ preventScroll: true });
       browse.open = false;
       render(); window.scrollTo({ top: 0, behavior: 'smooth' });
       return;
@@ -2767,6 +2799,8 @@
   let toastTimer = null;
   function toast(msg) {
     const t = $('#toast'); t.textContent = msg; t.hidden = false;
+    const top = document.fullscreenElement || document.body; // only what is inside the full-screen element shows
+    if (t.parentNode !== top) top.append(t);
     clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, 3500);
   }
 
