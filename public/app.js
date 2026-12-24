@@ -1739,7 +1739,7 @@
   }
   // A focused <video controls> also acts on these keys itself; stop that so only the shortcuts below run.
   video.addEventListener('keydown', (e) => {
-    if (![' ', 'ArrowLeft', 'ArrowRight'].includes(e.key)) return;
+    if (![' ', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) return;
     if (e.ctrlKey || e.metaKey || e.altKey) e.stopImmediatePropagation(); // not cancelled: the browser still needs Alt+Left
     else e.preventDefault();
   }, true);
@@ -1772,10 +1772,13 @@
     if (e.ctrlKey || e.metaKey || e.altKey) return; // the browser's own shortcuts (Ctrl+F, Alt+Left)
     const key = e.key.toLowerCase();
     if (key === ' ' && e.target.matches('button, a')) return; // reached with Tab: Space presses it
-    if ([' ', 'arrowleft', 'arrowright'].includes(key)) e.preventDefault(); // the seek bar would move by a second itself
+    const volume = { arrowup: 1, arrowdown: -1 }[key];
+    if (volume && e.target.closest('[role="log"]')) return; // these scroll the chat
+    if (volume || [' ', 'arrowleft', 'arrowright'].includes(key)) e.preventDefault(); // the seek bar would move by a second itself
     if (key === 'arrowright' || key === 'l') { seekTo(currentPosition() + 10); wake(); }
     if (key === 'arrowleft' || key === 'j') { seekTo(Math.max(0, currentPosition() - 10)); wake(); }
-    if (e.repeat) return; // held down: only seeking repeats
+    if (volume) { toast(HSSubs.stepVolume(video, volume)); wake(); }
+    if (e.repeat) return; // held down: only seeking and volume repeat
     if (key === ' ' || key === 'k') video.paused ? video.play() : video.pause();
     if (key === 'm') { video.muted = !video.muted; toast(video.muted ? 'Muted' : 'Sound on'); wake(); }
     if (key === 'f') toggleFullscreen();

@@ -424,5 +424,11 @@
     setTimeout(() => { if (getGen() === gen && getTracks().filter((t) => t.mode === 'showing').length > 1) apply(); }, 300);
   }
 
-  window.HSSubs = { LANG_BASE, scriptOfLang, scriptOfCues, trackLangOf, langOrder, subLangs, vttCues, mergeVtt, subInfo, pickSubs, singleOf, dualUrl, liftCues, fitVideo, placeCues, layoutVideo, observeLayout, applySubsScript, SCRIPT_CLASSES, APPLE_MEDIA, detectCaps, capsQuery, readChoices, saveChoice, showTrack };
+  /** One press of the up (1) or down (-1) arrow: 5% of volume. Up also turns the sound back on. Returns what to tell the viewer. */
+  function stepVolume(video, dir) {
+    video.volume = Math.max(0, Math.min(1, Math.round(video.volume * 20 + dir) / 20));
+    if (dir > 0) video.muted = false;
+    return `Volume ${Math.round(video.volume * 100)}%${video.muted ? ' (muted)' : ''}`;
+  }
+  window.HSSubs = { LANG_BASE, scriptOfLang, scriptOfCues, trackLangOf, langOrder, subLangs, vttCues, mergeVtt, subInfo, pickSubs, singleOf, dualUrl, liftCues, fitVideo, placeCues, layoutVideo, observeLayout, applySubsScript, SCRIPT_CLASSES, APPLE_MEDIA, detectCaps, capsQuery, readChoices, saveChoice, showTrack, stepVolume };
 })();
