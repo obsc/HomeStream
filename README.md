@@ -62,7 +62,7 @@ Search ignores accents and punctuation (`spiderman`, `wall e`), accepts words in
 
 On a title's page, the check beside an episode marks it watched or not watched; **Mark all as watched** does a whole season, and movies have their own **Mark as watched**. On the TV, press Down from an episode for the same choices. If a title was recognized wrongly, click **Wrong title?** on your home network and pick the right one from the TMDB results.
 
-Keyboard shortcuts in the player: `Space` or `K` play and pause, `←`/`→` or `J`/`L` skip 10 seconds, `↑`/`↓` change the volume by 5%, `M` mutes, `C` turns subtitles off or back on, `<`/`>` slow down and speed up playback (0.25× to 2×), `F` toggles full screen, `S` skips an intro, and `Esc` goes back. Watch Party guests can use `↑`/`↓`, `M`, `C`, and `F`. Playback stays at 1× while you host a Watch Party.
+Keyboard shortcuts in the player: `Space` or `K` play and pause, `←`/`→` or `J`/`L` skip 10 seconds, `↑`/`↓` change the volume by 5%, `M` mutes, `C` turns subtitles off or back on, `<`/`>` slow down and speed up playback (0.25× to 2×), `,`/`.` step one frame back or forward while paused, `F` toggles full screen, `S` skips an intro, and `Esc` goes back. Watch Party guests can use `↑`/`↓`, `M`, `C`, and `F`. Playback stays at 1× while you host a Watch Party.
 
 ## Subtitles
 

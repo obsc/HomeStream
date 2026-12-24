@@ -444,5 +444,17 @@
     if (dir > 0) video.muted = false;
     return `Volume ${Math.round(video.volume * 100)}%${video.muted ? ' (muted)' : ''}`;
   }
-  window.HSSubs = { LANG_BASE, scriptOfLang, scriptOfCues, trackLangOf, langOrder, subLangs, vttCues, mergeVtt, subInfo, pickSubs, subsToRestore, singleOf, dualUrl, liftCues, fitVideo, placeCues, layoutVideo, observeLayout, applySubsScript, SCRIPT_CLASSES, APPLE_MEDIA, detectCaps, capsQuery, readChoices, saveChoice, showTrack, stepVolume };
+  /** Where to seek for the picture after (1) or before (-1) the one at `now`: its middle, as its edge could show either
+   *  neighbour. Stops before the last picture: Chrome ends the video there, which brings up the next episode. */
+  // shortcut: one average rate for the whole file, use requestVideoFrameCallback if variable-rate files step unevenly.
+  function frameTime(now, dir, fps, duration) {
+    let rate = fps || 24;
+    const ntsc = Math.round(rate) / 1.001; // the server rounds 23.976 to 23.98, a whole picture off within a few minutes
+    if (Math.abs(rate - ntsc) < 0.006) rate = ntsc;
+    const next = Math.floor(now * rate + 1e-3) + dir;
+    const last = Math.ceil(duration * rate - 1e-3) - 2; // NaN while the length is unknown: no limit
+    if (dir > 0 && next > last) return now;
+    return (Math.max(0, next > last ? last : next) + 0.5) / rate;
+  }
+  window.HSSubs = { LANG_BASE, scriptOfLang, scriptOfCues, trackLangOf, langOrder, subLangs, vttCues, mergeVtt, subInfo, pickSubs, subsToRestore, singleOf, dualUrl, liftCues, fitVideo, placeCues, layoutVideo, observeLayout, applySubsScript, SCRIPT_CLASSES, APPLE_MEDIA, detectCaps, capsQuery, readChoices, saveChoice, showTrack, stepVolume, frameTime };
 })();

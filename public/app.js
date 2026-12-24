@@ -1427,12 +1427,12 @@
   const inbandNow = () => AUD.inband && !P.airplay;
   const audioKey = () => (P.item && P.item.key) || P.fileId || '';
   const audioChoices = () => HSSubs.readChoices(store, 'hs.audioChoice');
-  function fileAudioOf(fileId) {
+  function fileOf(fileId) {
     const it = P.item;
     const files = it ? it.files || (it.seasons || []).flatMap((s) => s.episodes) : [];
-    const f = files.find((x) => x.id === fileId);
-    return f ? f.audio : null;
+    return files.find((x) => x.id === fileId) || null;
   }
+  function fileAudioOf(fileId) { const f = fileOf(fileId); return f ? f.audio : null; }
   // The track picked before for this show or movie, found again in this file by language (and name).
   function savedAudio(list) {
     const saved = audioChoices()[audioKey()]?.pick || (viewer().audio && { lang: viewer().audio });
@@ -1767,6 +1767,13 @@
     setSpeed(Math.max(0.25, Math.min(2, Math.round(video.playbackRate * 4 + dir) / 4)));
     toast(`Speed ${video.playbackRate}×`);
   }
+  /** One picture forward (1) or back (-1) while paused. A held key waits for each picture to show. */
+  function stepFrame(dir) {
+    if (!P.plan || !video.paused || video.seeking) return;
+    const f = fileOf(P.fileId);
+    const to = HSSubs.frameTime(video.currentTime, dir, f && f.video && f.video.fps, video.duration);
+    if (to !== video.currentTime) video.currentTime = to;
+  }
   // A focused <video controls> also acts on these keys itself; stop that so only the shortcuts below run.
   video.addEventListener('keydown', (e) => {
     if (![' ', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) return;
@@ -1808,7 +1815,8 @@
     if (key === 'arrowright' || key === 'l') { seekTo(currentPosition() + 10); wake(); }
     if (key === 'arrowleft' || key === 'j') { seekTo(Math.max(0, currentPosition() - 10)); wake(); }
     if (volume) { toast(HSSubs.stepVolume(video, volume)); wake(); }
-    if (e.repeat) return; // held down: only seeking and volume repeat
+    if (key === ',' || key === '.') { stepFrame(key === '.' ? 1 : -1); wake(); }
+    if (e.repeat) return; // held down: only seeking, volume and single pictures repeat
     if (key === ' ' || key === 'k') video.paused ? video.play() : video.pause();
     if (key === 'm') { video.muted = !video.muted; toast(video.muted ? 'Muted' : 'Sound on'); wake(); }
     if (key === 'c') { flipSubs(); wake(); }
