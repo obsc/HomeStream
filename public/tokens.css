@@ -47,9 +47,9 @@ h1, h2, h3 { font-family: var(--display-face); min-width: 0; text-wrap: balance;
 .player.idle #scrub:not(:focus-within):not(:hover) { opacity: 0; pointer-events: none }
 #video:not(:fullscreen)::-webkit-media-controls-timeline { display: none }
 
-.host-nav { display: flex; align-items: center; flex-wrap: wrap; justify-content: start; gap: 6px; padding: 10px var(--pad); border-bottom: 1px solid var(--edge) }
-/* Keep the bar still while a page grows tall enough to scroll. */
-html:has(> body > .host-nav) { scrollbar-gutter: stable }
+.host-nav { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; flex-wrap: wrap; justify-content: start; gap: 6px; padding: 10px var(--pad); border-bottom: 1px solid var(--edge) }
+/* Keep the bar still while a page grows tall enough to scroll, and keyboard focus out from under it. */
+html:has(> body > .host-nav) { scrollbar-gutter: stable; scroll-padding-top: 84px }
 .host-nav .brand { margin-right: 14px }
 .host-nav .top-actions { margin-left: auto }
 html:has(> body > .host-nav ~ .modal:not([hidden])) { overflow: hidden }
@@ -87,7 +87,7 @@ button:enabled:active, .host-nav a:active { opacity: .78 }
 }
 
 .topbar { gap: 20px; background: linear-gradient(var(--ink),var(--shade) 35%,var(--clear)) }
-.topbar.solid, .room .bar { background: var(--shade); backdrop-filter: blur(20px) }
+.topbar.solid, .host-nav, .room .bar { background: var(--shade); backdrop-filter: blur(20px) }
 .room .brand { font-size: 18px }
 .room .bar, .room .side-head { border-color: var(--edge) }
 .room .chip, .top-btn { border-color: var(--edge); background: var(--panel); border-radius: 12px }

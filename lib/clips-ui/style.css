@@ -5,7 +5,7 @@
 h2 { margin-bottom: 0; font-size: 20px; }
 span, p, small { color: var(--muted); overflow-wrap: anywhere; }
 #workspace { display: grid; grid-template-columns: minmax(240px, 30%) minmax(0, 1fr); gap: 28px; }
-aside { position: sticky; top: 20px; align-self: start; }
+aside { position: sticky; top: 84px; align-self: start; }
 nav { max-height: 74vh; overflow: auto; margin-top: 12px; }
 nav button { display: block; width: 100%; text-align: left; margin-bottom: 8px; overflow-wrap: anywhere; }
 nav small { display: block; margin-top: 4px; font-weight: 400; }
