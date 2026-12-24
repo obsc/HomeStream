@@ -1,3 +1,5 @@
+/* Only what is inside main: the top bar comes from tokens.css. */
+@scope (main) {
 .row { display: flex; align-items: center; gap: 12px; justify-content: space-between; }
 a:hover { color: var(--accent); }
 #status { margin: 4px 0 24px; }
@@ -24,7 +26,6 @@ progress::-webkit-progress-bar { background: var(--well); }
 progress::-webkit-progress-value { background: var(--good); border-radius: 9px; }
 progress::-moz-progress-bar { background: var(--good); border-radius: 9px; }
 progress:indeterminate { background: linear-gradient(90deg,var(--well),color-mix(in srgb, var(--good) 45%, var(--well)),var(--well)); background-size: 200% 100%; animation: pulse 2s linear infinite; }
-@keyframes pulse { to { background-position: -200% 0; } }
 @media (prefers-reduced-motion: reduce) { progress:indeterminate { animation: none; } }
 details { border-top: 1px solid var(--hairline); margin-top: 16px; padding-top: 16px; }
 summary { cursor: pointer; font-size: 15px; font-weight: 600; }
@@ -42,3 +43,5 @@ summary { cursor: pointer; font-size: 15px; font-weight: 600; }
 #metrics figcaption, #metrics small { color: var(--muted); font-size: 12px }
 @media (min-width: 900px) { #metrics { grid-template-columns: repeat(5,minmax(0,1fr)) } }
 @media (max-width: 899px) { #metrics { grid-template-columns: repeat(2,minmax(0,1fr)) } }
+}
+@keyframes pulse { to { background-position: -200% 0; } }

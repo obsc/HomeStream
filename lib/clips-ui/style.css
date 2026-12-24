@@ -1,3 +1,5 @@
+/* Only what is inside main: the top bar comes from tokens.css. */
+@scope (main) {
 .line { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 #result, #playError { color: var(--accent); }
 h2 { margin-bottom: 0; font-size: 20px; }
@@ -34,4 +36,5 @@ summary { cursor: pointer; font-size: 18px; font-weight: 700; }
   aside { position: static; }
   nav { max-height: 24vh; }
   .line { font-size: 14px; }
+}
 }

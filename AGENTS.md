@@ -22,7 +22,7 @@ HomeStream is a **zero-npm-dependency Node.js** personal media server (`server.j
 | `lib/party.js` | Watch Party state machine, sub-second SSE sync, chat, floating reactions, invite-link guest tokens |
 | `lib/remote.js` | Outside-the-home HTTPS (HTTP/2 + HTTP/1.1) server on port `8443`, Let's Encrypt ACME (`lib/acme.js`), DuckDNS, UPnP (`lib/upnp.js`), user accounts |
 | `lib/tv.js` | Samsung Tizen AVPlay streaming adapter (MPEG-TS live remux/transcode + TV CORS) |
-| `public/tokens.css` | Shared palette, navigation, and interaction styles. The party room loads the same file through `/party/tokens.css`. |
+| `public/tokens.css` | Shared palette, navigation, and interaction styles. Every top bar uses its `.brand` and `.bar-link` classes; keep page styles inside `main` so they cannot change the bar. The party room loads the same file through `/party/tokens.css`. |
 | `public/accent.js` | Applies the last opened profile's accent color to Control Center and Game Clips before they draw |
 | `public/` | Web/mobile SPA (`index.html`, `app.js`, `style.css`, `subs-core.js`, `search-core.js`, `emotes.js`) + Watch Party room (`public/party/`) + Samsung TV UI (`public/tv/`) |
 | `tools/` | Optional utilities: `fetch-7tv.js`, `convert-universal.js`, `crop-detect.js`, `tray/`, `tv/` |
