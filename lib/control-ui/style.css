@@ -1,46 +1,44 @@
 .row { display: flex; align-items: center; gap: 12px; justify-content: space-between; }
 a:hover { color: var(--accent); }
-small { color: var(--good); }
-small { letter-spacing: .16em; font-weight: 700; }
 #status { margin: 4px 0 24px; }
 #metrics, .grid { display: grid; gap: 16px; padding: 0; grid-template-columns: repeat(2,minmax(0,1fr)); }
 #metrics { margin-bottom: 16px; }
-section, #metrics div { padding: 22px; border: 1px solid #ffffff16; background: var(--bg-2); border-radius: 16px; }
-#metrics strong { display: block; font-size: clamp(20px,3vw,28px); margin-top: 6px; }
+section, #metrics div { padding: 24px; border: 1px solid var(--hairline); background: var(--bg-2); border-radius: 16px; }
+#metrics strong { display: block; font-size: clamp(20px,3vw,28px); margin-top: 8px; }
 h2 { margin: 0 0 12px; font-size: 20px; }
-.row { padding: 10px 0; border-top: 1px solid #ffffff12; font-size: 15px; }
+.row { padding: 12px 0; border-top: 1px solid var(--hairline); font-size: 15px; }
 .row > * { min-width: 0; overflow-wrap: anywhere; }
 span, p, time { color: var(--muted); font-size: 14px; line-height: 1.5; }
 .row span { text-align: right; flex-shrink: 0; max-width: 52%; }
-button { border: 1px solid #ffffff33; background: var(--bg-3); padding: 9px 13px; font-weight: 600; border-radius: 9px; flex-shrink: 0; }
+button { border: 1px solid var(--edge); background: var(--bg-3); padding: 8px 12px; font-weight: 600; border-radius: 9px; flex-shrink: 0; }
 button:hover { border-color: var(--accent); }
-button:disabled { opacity: .5; }
+button:disabled { cursor: not-allowed; }
 .work { margin-bottom: 16px; }
-.lanes { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 26px; }
-.lanes h3 { margin: 6px 0 10px; font-size: 15px; color: #ccc9df; }
-.lanes .row { border: none; padding: 6px 0; }
-.lanes p { margin: 6px 0; overflow-wrap: anywhere; }
+.lanes { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 24px; }
+.lanes h3 { margin: 8px 0; font-size: 15px; color: var(--fog); }
+.lanes .row { border: none; padding: 4px 0; }
+.lanes p { margin: 4px 0; overflow-wrap: anywhere; }
 .lanes .title { color: var(--text); font-weight: 600; }
-progress { display: block; width: 100%; height: 9px; border: 0; margin: 6px 0 12px; accent-color: var(--good); border-radius: 9px; overflow: hidden; background: #353541; }
-progress::-webkit-progress-bar { background: #353541; }
+progress { display: block; width: 100%; height: 8px; border: 0; margin: 4px 0 12px; accent-color: var(--good); border-radius: 9px; overflow: hidden; background: var(--well); }
+progress::-webkit-progress-bar { background: var(--well); }
 progress::-webkit-progress-value { background: var(--good); border-radius: 9px; }
 progress::-moz-progress-bar { background: var(--good); border-radius: 9px; }
-progress:indeterminate { background: linear-gradient(90deg,#353541,#669b93,#353541); background-size: 200% 100%; animation: pulse 2s linear infinite; }
+progress:indeterminate { background: linear-gradient(90deg,var(--well),color-mix(in srgb, var(--good) 45%, var(--well)),var(--well)); background-size: 200% 100%; animation: pulse 2s linear infinite; }
 @keyframes pulse { to { background-position: -200% 0; } }
 @media (prefers-reduced-motion: reduce) { progress:indeterminate { animation: none; } }
-details { border-top: 1px solid #ffffff16; margin-top: 15px; padding-top: 14px; }
+details { border-top: 1px solid var(--hairline); margin-top: 16px; padding-top: 16px; }
 summary { cursor: pointer; font-size: 15px; font-weight: 600; }
 #pending { padding-top: 12px; }
 @media (max-width: 760px) {
-  .lanes { grid-template-columns: minmax(0,1fr); gap: 14px; }
+  .lanes { grid-template-columns: minmax(0,1fr); gap: 16px; }
   .grid { grid-template-columns: minmax(0,1fr); }
-  section, #metrics div { padding: 15px; }
+  section, #metrics div { padding: 16px; }
 }
 
 #metrics div { background: var(--bg-2); padding: 16px; font-variant-numeric: tabular-nums }
 #metrics figure { margin: 12px 0 0 }
 #metrics svg { width: 100%; height: 52px; color: var(--good) }
 #metrics path { stroke: currentColor; fill: none; stroke-width: 2; vector-effect: non-scaling-stroke }
-#metrics figcaption, #metrics small { color: var(--muted); font-size: 12px; letter-spacing: normal }
+#metrics figcaption, #metrics small { color: var(--muted); font-size: 12px }
 @media (min-width: 900px) { #metrics { grid-template-columns: repeat(5,minmax(0,1fr)) } }
 @media (max-width: 899px) { #metrics { grid-template-columns: repeat(2,minmax(0,1fr)) } }

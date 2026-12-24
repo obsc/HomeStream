@@ -4,7 +4,7 @@
 :root {
   --ink: #101116; --panel: #1b1d23; --paper: #fff8ed; --fog: #c2c2c6;
   --coral: #ff775c; --mint: #65e3bd; --sky: #86caff; --gold: #ffcd65; --rose: #ffa4c4;
-  --shade: #090b12de; --veil: #0d101658; --clear: transparent; --edge: #ffffff29;
+  --shade: #090b12de; --veil: #0d101658; --clear: transparent; --edge: #ffffff29; --hairline: #ffffff18; --well: #353541;
   --body-face: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
   --display-face: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
   --bg: var(--ink); --bg-2: var(--panel); --text: var(--paper); --muted: var(--fog); --accent: var(--coral);
@@ -47,23 +47,24 @@ h1, h2, h3 { font-family: var(--display-face); min-width: 0; text-wrap: balance;
 .player.idle #scrub:not(:focus-within):not(:hover) { opacity: 0; pointer-events: none }
 #video:not(:fullscreen)::-webkit-media-controls-timeline { display: none }
 
-.host-nav { display: flex; align-items: center; flex-wrap: wrap; justify-content: start; gap: 24px; padding: 10px var(--pad); border-bottom: 1px solid var(--edge) }
+.host-nav { display: flex; align-items: center; flex-wrap: wrap; justify-content: start; gap: 6px; padding: 10px var(--pad); border-bottom: 1px solid var(--edge) }
 /* Keep the bar still while a page grows tall enough to scroll. */
 html:has(> body > .host-nav) { scrollbar-gutter: stable }
-.host-nav .brand { margin-right: auto }
+.host-nav .brand { margin-right: 14px }
 .host-nav a { display: flex; align-items: center; min-height: 44px; color: var(--fog); font-weight: 600 }
+.host-nav a:not(.brand) { position: relative; padding: 0 6px; font-size: 14px }
 .host-nav a:hover, .host-nav a[aria-current], .host-nav .brand { color: var(--paper) }
-.host-nav [aria-current] { box-shadow: 0 2px var(--accent) }
+.host-nav [aria-current]::after { content: ""; position: absolute; left: 6px; right: 6px; bottom: 7px; height: 2px; border-radius: 1px; background: var(--accent) }
 .brand, .pick-logo { font-weight: 800; letter-spacing: -.035em; font-size: 21px }
 .brand .brand-text { font-size: inherit; color: inherit }
 .brand .brand-mark, .brand .mark { background: var(--accent); color: var(--ink); font-size: 13px; font-weight: 800 }
 .host-nav + main h1 { margin: 8px 0; font-size: 38px; letter-spacing: -.04em }
 .host-nav + main { --good: var(--mint); max-width: 1240px; margin: auto; padding: 24px var(--pad) }
 .host-nav + main progress, .host-nav + main input { accent-color: var(--accent) }
+.host-nav + main button:disabled { background: var(--clear); border-color: var(--hairline); color: var(--fog) }
 .loading { min-height: 140px; animation: breathe 1.4s ease-in-out infinite alternate }
 @keyframes breathe { from { opacity: .42 } to { opacity: 1 } }
 @media (max-width: 580px) {
-  .host-nav { gap: 12px; font-size: 14px }
   .host-nav .brand-text { display: none }
   .host-nav + main h1 { font-size: 30px }
 }
