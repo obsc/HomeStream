@@ -1,7 +1,7 @@
 'use strict';
 // Control Center and Game Clips: the same Sharing and profile buttons as the home page.
 (() => {
-  const { sharingButton, profileButton, createSharing } = window.HSTopActions; // public/top-actions.js
+  const { sharingButton, profileButton, savedProfile, createSharing } = window.HSTopActions; // public/top-actions.js
   const make = (className, html = '') => Object.assign(document.createElement('div'), { className, innerHTML: html });
   let viewer = {};
   try { viewer = JSON.parse(localStorage.getItem('hs.viewer')) || {}; } catch { /* nothing saved: the default portrait */ }
@@ -62,8 +62,8 @@
     if (focused) button.focus({ preventScroll: true });
   };
   draw(false);
-  // The home page asks who's watching on every fresh visit.
-  actions.append(profileButton(viewer, () => { location.href = '/'; }));
+  // With no saved profile, the home page asks who's watching.
+  actions.append(profileButton(viewer, () => { savedProfile().forget(); location.href = '/'; }));
 
   let on = false, phase, timer;
   async function refresh() {

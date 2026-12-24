@@ -1374,7 +1374,7 @@ async function handle(req, res, ctx = HOME) { // eslint-disable-line complexity
         lanPostAllowed(req) && !/^https?:/i.test(req.headers.origin || ''));
       if (ctx.guest || ctx.open || (!ctx.remote && !Remote.homePage(req) && !tvClient))
         return send(res, 403, { error: 'Not allowed' });
-      if (req.method === 'GET') return send(res, 200, { avatars: profiles.avatars, profiles: profiles.list(ctx).map(({ titles, ...person }) => person), remote: ctx.remote });
+      if (req.method === 'GET') return send(res, 200, { avatars: profiles.avatars, profiles: profiles.list(ctx).map(({ titles, ...person }) => person), remote: ctx.remote, user: ctx.remote ? ctx.user : undefined });
       const type = req.headers['content-type'] || '';
       if (req.method !== 'POST' || !(/^application\/json\b/i.test(type) || (ctx.tv && /^text\/plain\b/i.test(type))))
         return send(res, 403, { error: 'Not allowed' });
