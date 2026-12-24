@@ -51,6 +51,8 @@ h1, h2, h3 { font-family: var(--display-face); min-width: 0; text-wrap: balance;
 /* Keep the bar still while a page grows tall enough to scroll. */
 html:has(> body > .host-nav) { scrollbar-gutter: stable }
 .host-nav .brand { margin-right: 14px }
+.host-nav .top-actions { margin-left: auto }
+html:has(> body > .host-nav ~ .modal:not([hidden])) { overflow: hidden }
 /* Every page's top bar uses .brand and .bar-link, so their type is set only here. Links are 44px tall tap areas;
    the current one is marked by a bar as well as by colour. */
 .bar-link { position: relative; display: inline-flex; align-items: center; min-height: 44px; padding: 0 6px; border-radius: 6px; color: var(--tab); font-weight: 600; font-size: 14px; white-space: nowrap }

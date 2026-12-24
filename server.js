@@ -1652,6 +1652,7 @@ async function handle(req, res, ctx = HOME) { // eslint-disable-line complexity
       ['/subs-core.js', path.join(PUBLIC, 'subs-core.js')],
       ['/emotes.js', path.join(PUBLIC, 'emotes.js')],
       ['/search-core.js', path.join(PUBLIC, 'search-core.js')],
+      ['/top-actions.js', path.join(PUBLIC, 'top-actions.js')],
       ['/app.js', path.join(PUBLIC, 'app.js')],
     ], [['window.__hlsV', path.join(PUBLIC, 'vendor', 'hls.min.js')]]);
     return send(res, 200, s.buf, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache', ETag: s.etag });
@@ -1907,7 +1908,7 @@ async function main() {
   warmImages(2e3);
   triggerWebp(5e3);
   // Pre-warm Brotli static bundles asynchronously so the very first outside visitor never pays compression latency
-  for (const rel of ['app.js', 'style.css', 'subs-core.js', 'subs.css', 'search-core.js', 'emotes.js', 'emotes.css', 'vendor/hls.min.js', 'party/room.js', 'party/room.css']) {
+  for (const rel of ['app.js', 'top-actions.js', 'style.css', 'subs-core.js', 'subs.css', 'search-core.js', 'emotes.js', 'emotes.css', 'vendor/hls.min.js', 'party/room.js', 'party/room.css']) {
     const f = path.join(PUBLIC, rel);
     fs.promises.stat(f).then((st) => zippedFile(f, st, 'br')).catch(() => {});
   }
