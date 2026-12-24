@@ -997,6 +997,7 @@
     clearInterval(PIC.timer); hidePicChip();
     clearTimeout(idleTimer); $('#player').classList.remove('idle');
     if (P.hls) { P.hls.destroy(); P.hls = null; }
+    setSpeed(1);
     video.pause(); video.removeAttribute('src'); video.load();
     $$('track', video).forEach((t) => t.remove());
     (P.dualUrls || []).forEach((u) => URL.revokeObjectURL(u));
@@ -1753,6 +1754,19 @@
     else if ($('#player-stage').requestFullscreen) $('#player-stage').requestFullscreen().catch(() => {});
     else if (video.webkitEnterFullscreen) video.webkitEnterFullscreen();
   }
+  // Playback speed. A new stream starts at the default speed, so that follows along until the player closes. Watch Party
+  // guests expect the host at 1x: hosting holds it there, also when a browser's own menu (Firefox, Safari) changes it.
+  const hosting = () => !!(WP.token && WP.info && WP.info.mine);
+  function setSpeed(rate) { video.defaultPlaybackRate = rate; video.playbackRate = rate; }
+  const speedLocked = () => toast('Speed stays at 1× while you host a Watch Party');
+  video.addEventListener('ratechange', () => {
+    if (hosting() && video.playbackRate !== 1) { setSpeed(1); speedLocked(); } else video.defaultPlaybackRate = video.playbackRate;
+  });
+  function stepSpeed(dir) {
+    if (hosting()) { speedLocked(); return; }
+    setSpeed(Math.max(0.25, Math.min(2, Math.round(video.playbackRate * 4 + dir) / 4)));
+    toast(`Speed ${video.playbackRate}×`);
+  }
   // A focused <video controls> also acts on these keys itself; stop that so only the shortcuts below run.
   video.addEventListener('keydown', (e) => {
     if (![' ', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) return;
@@ -1798,6 +1812,7 @@
     if (key === ' ' || key === 'k') video.paused ? video.play() : video.pause();
     if (key === 'm') { video.muted = !video.muted; toast(video.muted ? 'Muted' : 'Sound on'); wake(); }
     if (key === 'c') { flipSubs(); wake(); }
+    if (key === '<' || key === '>') { stepSpeed(key === '>' ? 1 : -1); wake(); }
     if (key === 'f') toggleFullscreen();
     if (key === 's' && P.skipActive && P.skipActive.kind !== 'next') doSkip(P.skipActive);
   });
@@ -2230,6 +2245,8 @@
     const was = WP.info;
     if (!info || !info.mine) { if (WP.token) { WP.token = ''; store.set('hs.party.host', ''); } }
     WP.info = info;
+    if (hosting()) { setSpeed(1); video.setAttribute('controlslist', 'noplaybackrate'); } // hides the speed in Chrome's and Edge's menu
+    else video.removeAttribute('controlslist');
     const sig = JSON.stringify([info && info.id, info && info.title, info && info.sub, info && info.mine, info && info.hasContent]);
     if (sig !== WP.lastSig) {
       WP.lastSig = sig;
