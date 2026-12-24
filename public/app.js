@@ -1282,12 +1282,13 @@
   const SUBS = { settleUntil: 0, logged: '', gen: 0 }; // gen: counts picks in the Subtitles menu
   const subTracks = () => Array.from(video.textTracks).filter((t) => t.kind === 'subtitles' || t.kind === 'captions' || t.kind === 'forced');
   function subInfo(t) { return HSSubs.subInfo(t, P.tracks && P.tracks.get(t), P.scripts && P.scripts.get(t)); }
+  const subsList = () => subTracks().map((t) => ({ t, ...subInfo(t) }));
   const subsKey = () => (P.item && P.item.key) || P.fileId || '';
   const subsChoices = () => HSSubs.readChoices(store);
   function pickSubs() {
     const lang = viewer().subtitles;
     const fallback = lang === 'off' ? 'off' : lang ? { base: lang } : null;
-    return HSSubs.pickSubs(subTracks().map((t) => ({ t, ...subInfo(t) })), subsChoices()[subsKey()]?.pick || fallback);
+    return HSSubs.pickSubs(subsList(), subsChoices()[subsKey()]?.pick || fallback);
   }
   function applyDefaultSubs() {
     if (!P.plan) return;
@@ -1336,7 +1337,7 @@
   }
   const showSubTrack = (track) => HSSubs.showTrack(subTracks, track, () => SUBS.gen);
   /** The plain track of one language: full subtitles before forced-only, plain before SDH. */
-  function singleTrack(base) { return HSSubs.singleOf(subTracks().map((t) => ({ t, ...subInfo(t) })), base); }
+  function singleTrack(base) { return HSSubs.singleOf(subsList(), base); }
   function renderSubsButton() {
     const b = $('#player-subs');
     const langs = planLangs();
@@ -1362,8 +1363,12 @@
     else if (on.includes(base)) on = on.filter((b) => b !== base);
     else if (on.length >= SUB_MAX) { toast(`Up to ${SUB_MAX} subtitles at once: untick one first`); return; }
     else on = [...on, base];
+    return setSubs(on);
+  }
+  /** Shows these languages (none, one or two), or one exact track. */
+  async function setSubs(on, track = on.length === 1 ? singleTrack(on[0]) : null) {
     SUBS.settleUntil = 0; const gen = ++SUBS.gen; // the viewer's own pick from here on
-    if (on.length < 2) showSubTrack(on.length ? singleTrack(on[0]) : null);
+    if (on.length < 2) showSubTrack(track);
     else {
       const langs = planLangs(); const x = langs.find((l) => l.base === on[0]); const y = langs.find((l) => l.base === on[1]);
       const plan = P.plan;
@@ -1373,6 +1378,17 @@
     }
     renderSubsButton();
     if (!$('#subs-menu').hidden) renderSubsMenu();
+  }
+  /** The C key: subtitles off, or back to what was on before. */
+  async function flipSubs() {
+    if (!planLangs().length) { if (P.plan) toast('No subtitles for this video'); return; }
+    if (subTracks().some((t) => t.mode === 'showing')) await setSubs([]);
+    else {
+      const lang = viewer().subtitles;
+      const { bases = [], track } = HSSubs.subsToRestore(subsList(), subsChoices()[subsKey()], lang && lang !== 'off' ? { base: lang } : null);
+      await setSubs(bases, track);
+    }
+    toast(`Subtitles: ${$('#player-subs span').textContent}`);
   }
   $('#player-subs').addEventListener('click', (e) => {
     e.stopPropagation();
@@ -1781,6 +1797,7 @@
     if (e.repeat) return; // held down: only seeking and volume repeat
     if (key === ' ' || key === 'k') video.paused ? video.play() : video.pause();
     if (key === 'm') { video.muted = !video.muted; toast(video.muted ? 'Muted' : 'Sound on'); wake(); }
+    if (key === 'c') { flipSubs(); wake(); }
     if (key === 'f') toggleFullscreen();
     if (key === 's' && P.skipActive && P.skipActive.kind !== 'next') doSkip(P.skipActive);
   });

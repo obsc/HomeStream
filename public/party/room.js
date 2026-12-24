@@ -821,9 +821,13 @@
     else if (on.includes(base)) on = on.filter((b) => b !== base);
     else if (on.length >= SUBS.max) { S.ccNote = `Up to ${SUBS.max} subtitles at once: untick one first`; renderCc(); return; }
     else on = [...on, base];
+    return setSubs(on);
+  }
+  /** Shows these languages (none, one or two), or one exact track. */
+  async function setSubs(on, track = on.length === 1 ? HSSubs.singleOf(subsList(), on[0]) : null) {
     S.ccNote = '';
     SUBS.settleUntil = 0; const gen = ++SUBS.gen; // the viewer's own pick from here on
-    if (on.length < 2) showSubTrack(on.length ? HSSubs.singleOf(subsList(), on[0]) : null);
+    if (on.length < 2) showSubTrack(track);
     else {
       const langs = planLangs(); const x = langs.find((l) => l.base === on[0]); const y = langs.find((l) => l.base === on[1]);
       const plan = S.plan;
@@ -833,6 +837,16 @@
     }
     rememberSubs();
     renderCc();
+  }
+  /** The C key: subtitles off, or back to what was on before. */
+  async function flipSubs() {
+    if (!planLangs().length) { if (S.plan) showToast('No subtitles for this video'); return; }
+    if (subTracks().some((t) => t.mode === 'showing')) await setSubs([]);
+    else {
+      const { bases = [], track } = HSSubs.subsToRestore(subsList(), subsChoices()[subsKey()]);
+      await setSubs(bases, track);
+    }
+    showToast(`Subtitles: ${$('#cc span').textContent}`);
   }
 
   // ------------------------------------------------------------ audio tracks
@@ -1100,6 +1114,7 @@
     if (volume && !e.target.closest('#log')) { e.preventDefault(); showToast(HSSubs.stepVolume(video, volume)); syncMute(); wakeControls(); } // in the chat they scroll
     if (e.repeat) return; // held down: only volume repeats
     if (e.key === 'm' || e.key === 'M') { video.muted = !video.muted; syncMute(); wakeControls(); }
+    else if (e.key === 'c' || e.key === 'C') { flipSubs(); wakeControls(); }
     else if (e.key === 'f' || e.key === 'F') { toggleFs(); wakeControls(); }
   });
   document.addEventListener('visibilitychange', () => {

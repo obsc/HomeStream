@@ -157,6 +157,18 @@
     if (x) return { track: x.t, why: 'English' };
     return { why: 'no default track' };
   }
+  /** What the C key turns back on: the languages last on for this title (choice: its saved entry), else `fallback`, else
+   *  English, else the first track. { bases } for two languages at once, { track } for one. */
+  function subsToRestore(list, choice, fallback) {
+    let want = (choice && choice.last) || fallback;
+    const pair = want && want.base ? want.base.split('+') : [];
+    if (pair.length === 2) {
+      const here = pair.filter((b) => list.some((x) => x.base === b));
+      if (here.length === 2) return { bases: here };
+      want = here.length ? { base: here[0] } : null;
+    }
+    return { track: pickSubs(list, want).track || (list[0] && list[0].t) || null };
+  }
   /** The plain track of one language: full subtitles before forced-only, plain before SDH. list: [{t, ...subInfo}]. */
   function singleOf(list, base) {
     const l = list.filter((x) => x.base === base);
@@ -407,7 +419,9 @@
   function saveChoice(store, key, pick, storageKey = 'hs.subsChoice') {
     const all = readChoices(store, storageKey);
     if (JSON.stringify((all[key] || {}).pick) === JSON.stringify(pick)) return false;
+    const { pick: before, last } = all[key] || {};
     all[key] = { pick, at: Date.now() };
+    if (pick === 'off') all[key].last = before === 'off' ? last : before; // what the C key turns back on
     const keys = Object.keys(all);
     if (keys.length > 300) keys.sort((a, b) => all[a].at - all[b].at).slice(0, keys.length - 300).forEach((k) => delete all[k]);
     store.set(storageKey, JSON.stringify(all));
@@ -430,5 +444,5 @@
     if (dir > 0) video.muted = false;
     return `Volume ${Math.round(video.volume * 100)}%${video.muted ? ' (muted)' : ''}`;
   }
-  window.HSSubs = { LANG_BASE, scriptOfLang, scriptOfCues, trackLangOf, langOrder, subLangs, vttCues, mergeVtt, subInfo, pickSubs, singleOf, dualUrl, liftCues, fitVideo, placeCues, layoutVideo, observeLayout, applySubsScript, SCRIPT_CLASSES, APPLE_MEDIA, detectCaps, capsQuery, readChoices, saveChoice, showTrack, stepVolume };
+  window.HSSubs = { LANG_BASE, scriptOfLang, scriptOfCues, trackLangOf, langOrder, subLangs, vttCues, mergeVtt, subInfo, pickSubs, subsToRestore, singleOf, dualUrl, liftCues, fitVideo, placeCues, layoutVideo, observeLayout, applySubsScript, SCRIPT_CLASSES, APPLE_MEDIA, detectCaps, capsQuery, readChoices, saveChoice, showTrack, stepVolume };
 })();
