@@ -210,7 +210,8 @@
     const newOnes = state.known ? lib.items.filter((i) => !state.known.has(i.key)) : [];
     const sig = JSON.stringify([lib.items, lib.rows, lib.me?.profiles]);
     state.lib = lib;
-    document.documentElement.dataset.accent = viewer().accent || 'coral';
+    const accent = document.documentElement.dataset.accent = viewer().accent || 'coral';
+    store.set('hs.accent', accent); // for the host pages (accent.js)
     if (sig !== state.lastLibSig) {
       state.lastLibSig = sig;
       itemCache.clear();

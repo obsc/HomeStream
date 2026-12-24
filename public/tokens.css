@@ -47,7 +47,9 @@ h1, h2, h3 { font-family: var(--display-face); min-width: 0; text-wrap: balance;
 .player.idle #scrub:not(:focus-within):not(:hover) { opacity: 0; pointer-events: none }
 #video:not(:fullscreen)::-webkit-media-controls-timeline { display: none }
 
-.host-nav { display: flex; align-items: center; flex-wrap: wrap; justify-content: start; gap: 24px; padding-block: 12px }
+.host-nav { display: flex; align-items: center; flex-wrap: wrap; justify-content: start; gap: 24px; padding: 10px var(--pad); border-bottom: 1px solid var(--edge) }
+/* Keep the bar still while a page grows tall enough to scroll. */
+html:has(> body > .host-nav) { scrollbar-gutter: stable }
 .host-nav .brand { margin-right: auto }
 .host-nav a { display: flex; align-items: center; min-height: 44px; color: var(--fog); font-weight: 600 }
 .host-nav a:hover, .host-nav a[aria-current], .host-nav .brand { color: var(--paper) }
@@ -55,8 +57,8 @@ h1, h2, h3 { font-family: var(--display-face); min-width: 0; text-wrap: balance;
 .brand, .pick-logo { font-weight: 800; letter-spacing: -.035em; font-size: 21px }
 .brand .brand-text { font-size: inherit; color: inherit }
 .brand .brand-mark, .brand .mark { background: var(--accent); color: var(--ink); font-size: 13px; font-weight: 800 }
-.host-nav + main h1 { font-size: 38px; letter-spacing: -.04em }
-.host-nav + main { --good: var(--mint) }
+.host-nav + main h1 { margin: 8px 0; font-size: 38px; letter-spacing: -.04em }
+.host-nav + main { --good: var(--mint); max-width: 1240px; margin: auto; padding: 24px var(--pad) }
 .host-nav + main progress, .host-nav + main input { accent-color: var(--accent) }
 .loading { min-height: 140px; animation: breathe 1.4s ease-in-out infinite alternate }
 @keyframes breathe { from { opacity: .42 } to { opacity: 1 } }
