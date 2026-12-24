@@ -65,12 +65,12 @@ test('marking watched, and a fixed title that later episodes follow', async (t) 
   assert.equal(lib.progress.a, undefined);
 
   const key = await lib.rematch('show:wrong name', 'Right Name', 2020, 'show', 42);
-  assert.equal(key, 'show:right name');
+  assert.equal(key, 'show:right name:2020');
   assert.equal(lib.db.files.a.parsed.tmdbId, 42);
-  assert.equal(add('c', 'Wrong Name', 3).itemKey, 'show:right name');
+  assert.equal(add('c', 'Wrong Name', 3).itemKey, 'show:right name:2020');
   // and back again, without the two names pointing at each other
-  assert.equal(await lib.rematch('show:right name', 'Wrong Name', null, 'show'), 'show:wrong name');
-  assert.equal(lib.itemKeyFor({ type: 'episode', title: 'Right Name' }), 'show:wrong name');
+  assert.equal(await lib.rematch('show:right name:2020', 'Wrong Name', null, 'show'), 'show:wrong name');
+  assert.equal(lib.itemKeyFor({ type: 'episode', title: 'Right Name', year: 2020 }), 'show:wrong name');
   assert.equal(lib.itemKeyFor({ type: 'episode', title: 'Wrong Name' }), 'show:wrong name');
   assert.ok(Object.values(lib.db.files).every((f) => f.itemKey === 'show:wrong name'));
   lib.flush(); // no save left waiting when the folder goes

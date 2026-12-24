@@ -52,6 +52,28 @@ test('a numbered set of films in an anime folder is films, and numbered episodes
   assert.equal(at('TV Shows', 'Scary Movie - 02 - Pilot.mkv').type, 'episode');
 });
 
+test('a year before the episode number names the show, a year at the end names a film', () => {
+  const root = path.join('E:', 'Media');
+  const at = (...p) => parse.parseMediaPath(path.join(root, ...p), root);
+  const key = (...p) => Library.prototype.itemKeyFor.call({ db: { aliases: {} } }, at(...p));
+  const remake = 'show:ranma 1 2:2024';
+
+  for (const f of ['[A] Ranma ½ (2024) - S01E11 [1080p].mkv', '[B] Ranma 1_2 (2024) - 01.mkv', 'Ranma ½ (2024) - 02v2 [1080p].mkv',
+    'Ranma ½ (2024) Episode 5.mkv', 'Ranma ½ (2024) - S03E01.mkv', 'Ranma ½ (2024) 2nd Season - 05.mkv', 'Ranma ½ (2024) - OVA 02.mkv']) assert.equal(key(f), remake, f);
+  assert.equal(key('Ranma ½ (2024)', 'Season 01', '01 - Pilot.mkv'), remake); // the title and year are on the folder only
+  assert.equal(at('Ranma ½ (2024)', '[B] Ranma 1_2 (2024) - 01.mkv').title, 'Ranma ½');
+  assert.equal(at('Ranma ½ (2024) - 01.mkv').episode, 1);
+  assert.equal(key('Ranma ½ - S01E01.mkv'), 'show:ranma 1 2');
+
+  // a season's or an episode's own year does not split a show
+  for (const f of ['Lantern S02 (2021) - 05.mkv', 'Lantern - S02E01 (2021) [1080p].mkv']) assert.equal(key(f), 'show:lantern', f);
+
+  const film = at('Dune - 2 (2024).mkv');
+  assert.deepEqual([film.type, film.title, film.year], ['movie', 'Dune - 2', 2024]);
+  for (const f of ['Dune (2021) - 1080p.mkv', 'Dune (2021) - 720.mkv', 'Dune (2021) - 1.mkv', 'Avatar (2009) - 3 Disc Edition.mkv']) assert.equal(at(f).type, 'movie', f);
+  assert.equal(at('Movies', 'Dune (2021) - 02.mkv').type, 'movie');
+});
+
 test('tmdb.pickResult guards unrelated hits (even same year) and respects years on remakes', () => {
   const unrelatedSameYear = [
     { id: 1, title: 'Completely Different Film', original_title: 'Completely Different Film', release_date: '2024-05-01', vote_count: 5000 },
@@ -108,4 +130,32 @@ test('ffmpeg codecArgs adds HEVC extradata extraction only when hvcC is empty or
   const fullHvcC = { video: { codec: 'hevc', extradataSize: 180, dvProfile: null }, audio: [{ codec: 'eac3', channels: 6 }] };
   const argsFull = ff.codecArgs(fullHvcC, { mode: 'audio' }, { hevcOk: true, eac3Ok: false, audioIdx: 0, live: true });
   assert.ok(!argsFull.includes('-bsf:v'));
+});
+
+test('a year in new file names keeps a show already in the library, and only a remake becomes its own', () => {
+  const db = { aliases: { 'show:sheet harbor': 'show:harbor' }, items: { 'show:harbor': { meta: { year: 2005 } }, 'show:unmatched': { meta: null } } };
+  const key = (title, year) => Library.prototype.itemKeyFor.call({ db }, { type: 'episode', title, year });
+  assert.equal(key('Harbor', 2005), 'show:harbor');
+  assert.equal(key('Harbor', 2006), 'show:harbor'); // a release a year off
+  assert.equal(key('Sheet Harbor', 2005), 'show:harbor');
+  assert.equal(key('Harbor', 2024), 'show:harbor:2024');
+  assert.equal(key('Harbor', null), 'show:harbor');
+  assert.equal(key('Unmatched', 2005), 'show:unmatched:2005');
+});
+
+test('fixing a title and naming it back keeps later episodes with it', async () => {
+  const file = { id: 'a', probe: {}, parsed: { type: 'episode', title: 'Harbor', season: 1, episode: 1 }, itemKey: 'show:harbor' };
+  const t = {
+    db: { files: { a: file }, aliases: {}, overrides: {}, items: { 'show:harbor': { meta: { year: 1990 } } } }, _mediaMetaDeleted: new Set(),
+    filesFor(k) { return Object.values(this.db.files).filter((f) => f.itemKey === k); },
+    itemKeyFor: Library.prototype.itemKeyFor,
+    rebuildItems() { for (const f of Object.values(this.db.files)) this.db.items = { [f.itemKey]: { meta: { year: f.parsed.year } } }; },
+    save() {}, saveMediaMeta() {}, emit() {}, invalidateIndex() {}, fetchMetadata: async () => {},
+  };
+  const next = () => t.itemKeyFor({ type: 'episode', title: 'Harbor', year: null });
+  const fix = async (title, year) => { await Library.prototype.rematch.call(t, file.itemKey, title, year, 'show'); assert.equal(next(), file.itemKey, title); };
+  await fix('Harbor (2024)', null);
+  assert.deepEqual([file.parsed.title, file.parsed.year], ['Harbor', 2024]);
+  await fix('Lantern', 2020);
+  await fix('Harbor', 2020);
 });

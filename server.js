@@ -412,6 +412,20 @@ function resumeFromPrepared(type, best, eps, progressOf, movieFiles) {
   return null;
 }
 
+/** The title shown. TMDB gives a remake and its original the same name: only when the library has both, each gets its year. */
+let sameNames = null;
+function shownTitle(item) {
+  const name = (it) => (it.meta && it.meta.title) || it.title;
+  if (item.type !== 'show') return name(item);
+  if (!sameNames || sameNames.v !== lib.version) {
+    const count = new Map();
+    for (const it of Object.values(lib.db.items)) if (it.type === 'show') { const k = tmdb.norm(name(it)); count.set(k, (count.get(k) || 0) + 1); }
+    sameNames = { v: lib.version, count };
+  }
+  const year = (item.meta && item.meta.year) || item.year;
+  return year && sameNames.count.get(tmdb.norm(name(item))) > 1 ? `${name(item)} (${year})` : name(item);
+}
+
 function baseSummary(item, files) {
   if (!files.length) return null;
   const m = item.meta || {};
@@ -422,7 +436,8 @@ function baseSummary(item, files) {
     key: item.key, type: item.type, category: item.type === 'show' && m.anime ? 'anime' : item.type,
     // Movies / TV Shows tabs' Animated row: TMDB genre Animation, excluding Japanese anime series (which have their own tab).
     animated: (m.genres || []).includes('Animation') && !m.anime,
-    title: m.title || item.title, year: m.year || item.year,
+    title: shownTitle(item),
+    year: m.year || item.year,
     overview: m.overview || '', tagline: m.tagline || '', genres: m.genres || [],
     score: m.score ? Math.round(m.score * 10) / 10 : null, votes: m.votes || 0, certification: m.certification || null,
     runtime: m.runtime || (item.type === 'movie' ? Math.round(best.probe.duration / 60) : null),
@@ -1375,9 +1390,9 @@ async function handle(req, res, ctx = HOME) { // eslint-disable-line complexity
       if (ctx.remote || !Remote.homePage(req)) return send(res, 403, { error: 'Not allowed' });
       const item = lib.item(c);
       if (!item) return send(res, 404, { error: 'Title not found' });
-      const title = String(q.title || '').trim().slice(0, 200);
+      const { title, year } = parse.titleYear(String(q.title || '').trim().slice(0, 200), Number(q.year) || null);
       if (!tmdb.enabled() || !title) return send(res, 200, { matches: [] });
-      try { return send(res, 200, { matches: await tmdb.candidates(item.type, title, Number(q.year) || null) }); }
+      try { return send(res, 200, { matches: await tmdb.candidates(item.type, title, year) }); }
       catch (e) { console.error(`[metadata] search: ${e.message}`); return send(res, 502, { error: 'TMDB did not answer. Try again in a moment.' }); }
     }
     if (b === 'item' && c && req.method === 'GET') return serveItem(req, res, c, ctx);

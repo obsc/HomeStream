@@ -190,6 +190,9 @@ Media/
 ### Parsing & Categorization Rules (`lib/parse.js` & `lib/library.js`)
 - **Movies vs. TV Shows vs. Anime:**
   - Files with episode markers (`S01E02`, `1x02`, `Episode 02`, ` - 02 `) are grouped as **Shows**.
+  - A year before the episode number is part of the show's name (`Show (2024) - 01`). A year at the end marks a movie (`Movie - 2 (2024)`).
+  - To keep a remake and its original apart, put each series' premiere year on all of its files, in every season (`Show (1999) - S01E01`, `Show (2024) - S03E01`).
+  - A dated file joins the show already in the library when TMDB's year for it is the same (within a year), so adding years to new downloads moves nothing. The year appears in the title only while the library has two shows of the same name.
   - Shows tagged as Japanese animation on TMDB appear in the **Anime** tab. Anime films stay under **Movies**.
   - Browse shows **Movies**, **TV Shows**, and **Anime** (with matching tabs on Samsung TV).
   - Multiple files for the same movie (e.g., 4K HDR + 1080p) appear as selectable **Versions** on the movie's details page.
