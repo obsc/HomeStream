@@ -1724,8 +1724,12 @@
     else if ($('#player-stage').requestFullscreen) $('#player-stage').requestFullscreen().catch(() => {});
     else if (video.webkitEnterFullscreen) video.webkitEnterFullscreen();
   }
-  // A focused <video controls> also acts on these keys itself; cancel that so only the shortcuts below run.
-  video.addEventListener('keydown', (e) => { if (!e.ctrlKey && !e.metaKey && !e.altKey && [' ', 'ArrowLeft', 'ArrowRight'].includes(e.key)) e.preventDefault(); }, true);
+  // A focused <video controls> also acts on these keys itself; stop that so only the shortcuts below run.
+  video.addEventListener('keydown', (e) => {
+    if (![' ', 'ArrowLeft', 'ArrowRight'].includes(e.key)) return;
+    if (e.ctrlKey || e.metaKey || e.altKey) e.stopImmediatePropagation(); // not cancelled: the browser still needs Alt+Left
+    else e.preventDefault();
+  }, true);
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && !$('#player').hidden && WP.quickPicker && WP.quickPicker.isOpen()) { WP.quickPicker.close(); wake(); return; }
     if (e.target && e.target.closest && e.target.closest('.em-picker')) return; // Escape closes emote picker without collapsing chat
