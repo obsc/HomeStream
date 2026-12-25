@@ -50,9 +50,11 @@ Add a free [TMDB API key](https://www.themoviedb.org/settings/api) under `tmdbAp
 
 ## Profiles and browsing
 
-Pick a profile when you open HomeStream, or choose **Add profile** to start a separate watch history and **My List** (up to eight profiles per group). Devices on your home network and the remote owner account share the home group; each guest account under [Sharing](#sharing) gets its own group.
+Pick a profile the first time you open HomeStream, or choose **Add profile** to start a separate watch history and **My List** (up to eight profiles per group). Devices on your home network and the remote owner account share the home group; each guest account under [Sharing](#sharing) gets its own group.
 
-Open **Manage profiles** in a browser to pick from 30 preset animal portraits, an accent color, and default audio and subtitle languages. A track you pick during playback overrides the profile default for that title. Click your portrait at the top right to switch profiles.
+Open **Manage profiles** in a browser to pick from 30 preset animal portraits, an accent color, and default audio and subtitle languages. A track you pick during playback overrides the profile default for that title.
+
+Each browser remembers the profile you pick and opens it next time. Click your portrait at the top right to switch profiles. Signing out of a guest or remote owner account also forgets its profile. The Samsung TV app asks every time it opens.
 
 ![All 30 animal portraits and profile settings](docs/media/portraits.png)
 

@@ -29,6 +29,22 @@
     return btn;
   }
 
+  // The profile to open without asking. A tab keeps its own; a new tab starts with the last one picked in this browser.
+  // Accounts from outside the home are kept apart. The Home profile's id is '', so nothing saved is null.
+  function savedProfile(user) {
+    const key = 'hs.profile' + (user ? '.' + user : '');
+    return {
+      get() { try { return sessionStorage.getItem(key) ?? localStorage.getItem(key); } catch { return null; } },
+      set(id, picked) {
+        try {
+          sessionStorage.setItem(key, id);
+          if (picked) localStorage.setItem(key, id);
+        } catch { /* storage disabled: ask every time */ }
+      },
+      forget() { try { sessionStorage.removeItem(key); localStorage.removeItem(key); } catch { /* storage disabled */ } },
+    };
+  }
+
   // The dialog draws in the page's #modal and #sheet. onChange runs after sharing is switched on or off.
   function createSharing({ api, post, toast, openModal, onChange }) {
     const SH = { view: null, timer: null, shown: null };
@@ -163,5 +179,5 @@
     return { open, stop: () => clearInterval(SH.timer) };
   }
 
-  window.HSTopActions = { esc, portrait, ICON_CLOSE, sharingButton, profileButton, createSharing };
+  window.HSTopActions = { esc, portrait, ICON_CLOSE, sharingButton, profileButton, savedProfile, createSharing };
 })();

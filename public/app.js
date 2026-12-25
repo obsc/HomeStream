@@ -2,7 +2,7 @@
 (() => {
   const $ = (s, el = document) => el.querySelector(s);
   const $$ = (s, el = document) => [...el.querySelectorAll(s)];
-  const { esc, portrait, ICON_CLOSE, sharingButton, profileButton, createSharing } = window.HSTopActions; // public/top-actions.js
+  const { esc, portrait, ICON_CLOSE, sharingButton, profileButton, savedProfile, createSharing } = window.HSTopActions; // public/top-actions.js
   const hash = (s) => [...String(s)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
   document.documentElement.classList.add('js');
   const { scriptOfLang, scriptOfCues, langOrder, subLangs } = window.HSSubs; // public/subs-core.js (shared with the Watch Party room)
@@ -17,6 +17,7 @@
     return body;
   }
   let profile = '';
+  let remembered = savedProfile();
   const viewer = () => state.lib?.me?.profiles?.find(p => p.id === profile) || {};
   const listed = key => viewer().titles?.includes(key);
   function listButton(key) {
@@ -1837,16 +1838,16 @@
     if (me.remote) {
       el.innerHTML = `${partyBtn()}<span class="who">${esc(me.user)}</span><form method="post" action="/logout"><button class="top-btn" type="submit" aria-label="Sign out" title="Sign out">${ICON_EXIT}<span class="lbl">Sign out</span></button></form>`;
       const lo = $('form[action="/logout"]', el);
-      if (lo) lo.addEventListener('submit', () => store.set('hs.libCache', null));
+      if (lo) lo.addEventListener('submit', () => { store.set('hs.libCache', null); remembered.forget(); });
     } else if (me.home) {
       el.innerHTML = partyBtn();
       el.append(sharingButton(!!me.sharing?.on, sharing.open));
     } else el.innerHTML = '';
-    if (me.profiles) el.append(profileButton(viewer(), () => location.reload()));
+    if (me.profiles) el.append(profileButton(viewer(), () => { remembered.forget(); location.reload(); }));
     if ($('#party-btn')) $('#party-btn').onclick = openParty;
     $('#topbar').classList.toggle('has-actions', !!el.innerHTML);
   }
-  async function openProfiles() {
+  async function openProfiles(ask) {
     const grid = $('#pick-grid'), form = $('#pick-form'), input = $('input', form);
     const status = $('#pick-status'), manage = $('#pick-manage'), retry = $('#pick-retry');
     const heading = $('#pick-title');
@@ -1914,7 +1915,7 @@
         tile.append(icon, person ? person.name : 'Add profile');
         tile.onclick = () => {
           if (busy) return;
-          if (person && !editing) return enter(person.id);
+          if (person && !editing) return enter(person.id, true);
           target = person;
           heading.textContent = person ? 'Edit profile' : 'Add profile';
           grid.hidden = manage.hidden = true;
@@ -1931,7 +1932,7 @@
       manage.onclick = () => { if (!busy) { editing = !editing; draw(people); } };
       $('#pick-cancel').onclick = () => { if (!busy) draw(people); };
     }
-    async function enter(id) {
+    async function enter(id, picked) {
       busy = true;
       profile = id;
       const wait = setTimeout(() => { $('#library-wait').hidden = false; }, 140);
@@ -1939,10 +1940,7 @@
       try {
         await loadLibrary();
         if (!state.lib) return;
-        if (state.lib.me?.clips) {
-          history.replaceState({ ...history.state, hostProfile: id }, '');
-          try { sessionStorage.setItem('hs.hostProfile', id); } catch { /* storage disabled */ }
-        }
+        remembered.set(id, picked);
         $('#picker').hidden = true;
         loadParty().catch(() => {});
         connectEvents();
@@ -1961,8 +1959,8 @@
       let result;
       try { result = await post('/api/profiles', { action, id: target?.id, name: input.value, ...settings }); }
       catch (e) { busy = false; status.textContent = e.message; return; }
-      if (action === 'add') return enter(result.id);
-      openProfiles();
+      if (action === 'add') return enter(result.id, true);
+      openProfiles(true);
     }
     form.onsubmit = e => { e.preventDefault(); change(target ? 'rename' : 'add'); };
     $('#pick-remove').onclick = () => {
@@ -1972,15 +1970,11 @@
     try {
       const data = await api('/api/profiles');
       $('#pick-logout').hidden = !data.remote;
-      // Restore only a host-tool return or a history traversal, never a fresh visit or reload.
-      let resume = null;
-      const navigation = performance.getEntriesByType('navigation')[0]?.type;
-      if (location.hash === '#return') {
-        history.replaceState(null, '', location.pathname + location.search);
-        try { resume = sessionStorage.getItem('hs.hostProfile'); } catch { /* show picker */ }
-      } else if (navigation === 'back_forward') resume = history.state?.hostProfile;
-      if (!data.remote && data.profiles.some(p => p.id === resume)) return enter(resume);
-      try { sessionStorage.removeItem('hs.hostProfile'); } catch { /* storage disabled */ }
+      remembered = savedProfile(data.user);
+      $('#pick-logout').onsubmit = remembered.forget;
+      const resume = ask ? null : remembered.get();
+      if (data.profiles.some(p => p.id === resume)) return enter(resume);
+      if (resume !== null) remembered.forget(); // that profile was removed
       avatars = data.avatars || avatars;
       draw(data.profiles);
     } catch (e) { status.textContent = e.message; retry.hidden = false; }
